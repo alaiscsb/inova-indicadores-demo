@@ -82,3 +82,13 @@ button.result-cell small.cell-goal{font-weight:650;opacity:1;overflow-wrap:anywh
 .trend-key{display:flex;gap:.7rem;margin-top:.25rem;font-size:.68rem;color:var(--muted)}
 .trend-key i{display:inline-block;width:.9rem;vertical-align:middle;border-top:2px solid #b65310}
 [data-theme=dark] .trend-key i{border-color:#ffb268}
+
+.trend-bars .trend-track i{background:var(--status-ink,var(--muted))}
+.trend-bars .current .trend-track i{outline:1px solid var(--text);outline-offset:1px}
+.trend-key{flex-wrap:wrap;gap:.27rem .72rem}
+.trend-key .key-bar{width:.45rem;height:.62rem;border:0;border-radius:2px;background:var(--status-ink);vertical-align:-.04rem}
+.history-table .table-scroll{overflow-x:auto}
+.presentation .history-table :is(th,td):not(:first-child){min-width:clamp(175px,11.6vw,224px)}
+.presentation .history-table :is(th,td).meeting-column{min-width:clamp(195px,12.6vw,245px)}
+.presentation .history-table button.result-cell{max-width:none;padding:.52rem .55rem}
+.presentation .history-table .result-value strong{font-size:.98rem}

@@ -62,11 +62,11 @@ const display=(r,value,key)=>{
 };
 const button=(label,attrs='',primary=false)=>'<button type="button" '+attrs+(primary?' class="primary"':'')+'>'+h(label)+'</button>';
 const tag=(label,cls='')=>'<span class="tag '+cls+'">'+h(label)+'</span>';
-function table(title,columns,rows,empty='Nenhum registro para os filtros selecionados.',footer=[],focus=-1){
+function table(title,columns,rows,empty='Nenhum registro para os filtros selecionados.',footer=[],focus=-1,variant=''){
   const column=(i)=>i===focus?' class="meeting-column"':'';
   const grid=rows.length?'<div class="table-scroll" tabindex="0" role="region" aria-label="'+h(title)+'"><table><thead><tr>'+columns.map((c,i)=>'<th scope="col"'+column(i)+'>'+h(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+column(i)+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody>'+(footer.length?'<tfoot><tr><th scope="row">'+footer[0]+'</th>'+footer.slice(1).map((c,i)=>'<td'+column(i+1)+'>'+c+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>':'<p class="empty">'+h(empty)+'</p>';
   const scrollControl=rows.length&&focus>=0?'<div class="horizontal-control" hidden><label>Rolar colunas <input type="range" min="0" max="0" value="0" aria-label="Rolagem horizontal de '+h(title)+'"></label></div>':'';
-  return '<section class="table-box'+(focus>=0?' presentation-table':'')+'"><h2 class="table-title">'+h(title)+'</h2>'+(focus>=0?'<p class="table-count">'+rows.length+' indicadores · — sem registro na competência</p>':'')+scrollControl+grid+'</section>';
+  return '<section class="table-box'+(focus>=0?' presentation-table':'')+variant+'"><h2 class="table-title">'+h(title)+'</h2>'+(focus>=0?'<p class="table-count">'+rows.length+' indicadores · — sem registro na competência</p>':'')+scrollControl+grid+'</section>';
 }
 const metaStatus={
   'Dentro da Meta':{tone:'met',icon:'✓',label:'Meta atingida'},
@@ -147,17 +147,18 @@ function showCellDetail(anchor){
     const v=values[i],row=byPeriod.get(m+'|'+indicator.id),goal=goals[i];
     const goalRow=configurations.get(m+'|'+indicator.id);
     const value=v===null?'Sem registro':usePoints?numeric(v)+' pts':display(row,v);
-    const caption=period(m)+' · '+value+(goal===null?'':' · Meta '+display(goalRow,goal,'goal'));
+    const status=metaStatus[row?.status];
+    const caption=period(m)+' · '+value+(goal===null?'':' · Meta '+display(goalRow,goal,'goal'))+(status?' · '+status.label:'');
     const mark=v===null?'': '<i style="--start:'+bottom(Math.min(0,v))+'%;--bar:'+Math.abs(v)*90/scale+'%"></i>';
     const marker=goal===null?'':'<b class="trend-goal-mark" style="--goal:'+bottom(goal)+'%"></b>';
-    return '<li class="'+(m===record.month?'current':'')+(v===null?' absent':'')+'" title="'+h(caption)+'"><span class="sr">'+h(caption)+'</span><div class="trend-track" aria-hidden="true">'+mark+marker+'</div><small aria-hidden="true">'+h(period(m).slice(0,3))+'</small></li>';
+    return '<li class="'+(m===record.month?'current':'')+(v===null?' absent':'')+(status?' '+status.tone:'')+'" title="'+h(caption)+'"><span class="sr">'+h(caption)+'</span><div class="trend-track" aria-hidden="true">'+mark+marker+'</div><small aria-hidden="true">'+h(period(m).slice(0,3))+'</small></li>';
   }).join('');
   const segments=goals.map((goal,i)=>goal!==null&&i>0&&goals[i-1]!==null
     ?'M'+x(i-1)+','+y(goals[i-1])+' L'+x(i)+','+y(goal):'').join(' ');
   const line=hasGoal?'<svg class="trend-goal-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+segments+'" vector-effect="non-scaling-stroke"/></svg>':'';
   tooltip.innerHTML='<strong>'+h(indicator.name)+'</strong><div class="indicator-detail-summary"><span>'+h(period(record.month))+'</span><span>Meta <b>'+h(display(record,record.goal,'goal'))+'</b></span><span>Resultado <b>'+h(display(record,record.value))+'</b></span>'+(record.points==null?'':'<span>Pontos <b>'+h(numeric(record.points))+'</b></span>')+'</div>'+
     '<p class="trend-label">'+(usePoints?'Evolução dos pontos':'Evolução do resultado')+'</p>'+
-    (finite.length?'<div class="trend-chart"><ol class="trend-bars" style="--baseline:'+bottom(0)+'%">'+bars+'</ol>'+line+'</div>'+(hasGoal?'<div class="trend-key"><span>▮ Resultado</span><span><i aria-hidden="true"></i> Meta do mês</span></div>':''):'<p class="muted">Sem valores disponíveis para o gráfico.</p>');
+    (finite.length?'<div class="trend-chart"><ol class="trend-bars" style="--baseline:'+bottom(0)+'%">'+bars+'</ol>'+line+'</div>'+'<div class="trend-key"><span class="met"><i class="key-bar" aria-hidden="true"></i> Meta atingida</span><span class="missed"><i class="key-bar" aria-hidden="true"></i> Meta não atingida</span>'+(hasGoal?'<span><i class="key-goal" aria-hidden="true"></i> Meta do mês</span>':'')+'</div>' :'<p class="muted">Sem valores disponíveis para o gráfico.</p>');
   tooltip.hidden=false;
   activeCell=anchor;
   anchor.setAttribute('aria-describedby','indicator-detail');
@@ -251,7 +252,7 @@ function presentation(){
     ['Indicador',...periods.map(period)],
     indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(id,m))]),
     'Nenhum resultado importado ou validado até a competência selecionada.',
-    ['Nota final',...periods.map(grade)],1)+tooltip;
+    ['Nota final',...periods.map(grade)],1,' history-table')+tooltip;
 }
 function overview(presenting=false){
   const rows=presenting?unitHistory().filter(r=>r.month===month):currentRows(), ranks=rankRows(), included=ranks.filter(r=>(!unit||r.id===unit)&&r.grade!==null);
