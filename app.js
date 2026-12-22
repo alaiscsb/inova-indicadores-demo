@@ -275,10 +275,11 @@ function presentation(){
     ['Indicador','Resultado · '+period(month),reference?'Resultado · '+period(reference):'Competência anterior'],
     indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',displayRecord(id,month),displayRecord(id,reference)]),
     'Nenhum resultado importado ou validado para as competências selecionadas.',['Nota final',grade(month),grade(reference)],1)+tooltip;
+  const unitHistoryIds=indicatorIds.filter(id=>periods.some(m=>configurations.has(m+'|'+id)));
   return table('Histórico por indicador',
     ['Indicador',...periods.map(period)],
-    indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(id,m))]),
-    'Nenhum resultado importado ou validado até a competência selecionada.',
+    unitHistoryIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(id,m))]),
+    'Nenhum indicador configurado para esta unidade nas competências exibidas.',
     ['Nota final',...periods.map(grade)],1,' history-table',compactToolbar('Histórico por indicador'))+tooltip;
 }
 function overview(presenting=false){
