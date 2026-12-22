@@ -119,3 +119,22 @@ button.result-cell small.cell-goal{font-weight:650;opacity:1;overflow-wrap:anywh
 .comparison-trend .trend-bars small{font-size:.68rem}
 @media(max-width:850px){.comparison-toolbar{grid-template-columns:1fr;align-items:start}.comparison-toolbar h1{font-size:1.7rem}}
 @media(max-width:480px){.comparison-toolbar{padding:.6rem}.comparison-controls input,.comparison-controls select{max-width:100%}.comparison-legend{justify-content:flex-start}.comparison-controls{gap:.35rem}}
+
+body.presentation-compact{overflow:hidden}
+.presentation-compact .workspace{height:100dvh;display:flex;flex-direction:column;min-width:0}
+.presentation-compact main{flex:1;min-height:0;display:flex;flex-direction:column;padding:clamp(.35rem,.7vw,.9rem)}
+.presentation-compact .presentation-table{flex:1;min-height:0;display:flex;flex-direction:column;margin:0}
+.presentation-compact .table-scroll{flex:1;min-height:0}
+.presentation-compact .comparison-toolbar{flex:none;align-items:center;gap:.3rem .8rem;padding:.5rem .75rem .2rem}
+.comparison-brand{display:flex;align-items:center;gap:.55rem;min-width:0}
+.comparison-brand img{width:clamp(52px,6vw,103px);height:clamp(36px,4vw,57px);object-fit:contain;flex:none}
+.presentation-compact .comparison-toolbar h1{font-size:clamp(1.15rem,2.2vw,1.85rem);margin:0;line-height:1.1}
+.presentation-compact .comparison-toolbar p{font-size:.8rem;margin:.14rem 0 0}
+.presentation-compact .comparison-controls{gap:.3rem .5rem}
+.presentation-compact .comparison-controls :is(button,input,select){padding:.35rem .5rem}
+.presentation-compact .comparison-legend{gap:.2rem .65rem}
+.presentation-compact .comparison-legend .status-legend{margin:.12rem 0}
+.presentation-compact .table-count{margin:.1rem 0 .22rem}
+.presentation-compact .horizontal-control{padding:.2rem .75rem .3rem}
+.presentation-compact .presentation-table thead th{padding-block:.5rem}
+@media(max-height:440px){body.presentation-compact{overflow:auto}.presentation-compact .workspace{height:auto}.presentation-compact .table-scroll{max-height:55dvh}}
