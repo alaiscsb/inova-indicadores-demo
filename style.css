@@ -139,7 +139,7 @@ body.presentation-compact{overflow:hidden}
 .presentation-compact .presentation-table thead th{padding-block:.5rem}
 @media(max-height:440px){body.presentation-compact{overflow:auto}.presentation-compact .workspace{height:auto}.presentation-compact .table-scroll{max-height:55dvh}}
 
-.presentation-heading-brand{display:flex;align-items:center;gap:.5rem 1.1rem;margin-bottom:1rem}
-.presentation-heading-brand img{width:clamp(70px,8vw,126px);height:60px;object-fit:contain;flex:none}
-.presentation-heading-brand .heading{flex:1;margin-bottom:0;min-width:0}
-@media(max-width:680px){.presentation-heading-brand{align-items:flex-start}.presentation-heading-brand img{height:44px}}
+
+.presentation-compact main > .comparison-toolbar{background:var(--surface);border:1px solid var(--line);border-radius:.75rem;margin-bottom:.65rem;padding-block:.55rem}
+.unit-overview-scroll{flex:1;min-height:0;overflow:auto;scrollbar-gutter:stable}
+@media(max-height:440px){.unit-overview-scroll{overflow:visible}}
