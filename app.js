@@ -236,18 +236,20 @@ function presentation(){
     priorDate.setUTCMonth(priorDate.getUTCMonth()-1);
     const priorMonth=priorDate.toISOString().slice(0,7);
     const title='Comparativo com gráfico';
+    const unitIndicators=data.indicators.filter(({id})=>configurations.has(month+'|'+id)||configurations.has(priorMonth+'|'+id));
     const toolbar='<header class="comparison-toolbar"><div><h1>'+title+'</h1><p class="muted">'+h((selectedUnit?.name??'Unidade indisponível')+' · '+period(month))+'</p></div>'+
       '<div class="comparison-controls"><label>Unidade<select id="unit">'+data.units.map(u=>opt(u.id,u.name,unit)).join('')+'</select></label>'+
       '<label>Competência<input id="month" type="month" value="'+h(month)+'"></label>'+
       '<label>Visualização<select id="presentation-view">'+titles.map((label,i)=>opt(String(i),label,String(tab))).join('')+'</select></label>'+
       button(theme==='dark'?'Tema claro':'Tema escuro','data-presentation-theme')+button('Sair','data-exit')+'</div>'+
       '<div class="comparison-legend">'+statusLegend()+'<span><i aria-hidden="true"></i> Meta do mês</span></div></header>';
-    return table(title,['Mês selecionado · '+period(month),'Mês anterior · '+period(priorMonth),'Evolução do indicador'],
-      data.indicators.map(indicator=>[
-        '<strong class="comparison-indicator">'+h(indicator.name)+'</strong>'+displayRecord(indicator.id,month),
+    return table(title,['Indicador','Mês selecionado · '+period(month),'Mês anterior · '+period(priorMonth),'Evolução do indicador'],
+      unitIndicators.map(indicator=>[
+        '<strong class="comparison-indicator">'+h(indicator.name)+'</strong>',
+        displayRecord(indicator.id,month),
         displayRecord(indicator.id,priorMonth),
         '<div class="comparison-trend">'+indicatorTrend({record:{month},indicator,months:[...periods].reverse(),byPeriod,configurations},false)+'</div>'
-      ]),'Nenhum indicador cadastrado.',['Nota final '+grade(month),grade(priorMonth),''],0,' comparison-table',toolbar)+tooltip;
+      ]), 'Nenhum indicador configurado para esta unidade nas competências exibidas.', ['Nota final',grade(month),grade(priorMonth),''],1,' comparison-table',toolbar)+tooltip;
   }
   const heading=head(titles[tab],(selectedUnit?.name??'Unidade indisponível')+' · '+period(month),button('Anterior','data-slide="-1"')+button('Próximo','data-slide="1"')+button(theme==='dark'?'Tema claro':'Tema escuro','data-presentation-theme')+button('Sair','data-exit'));
   if(tab===0){

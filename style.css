@@ -103,12 +103,13 @@ button.result-cell small.cell-goal{font-weight:650;opacity:1;overflow-wrap:anywh
 .comparison-legend .status-legend{margin:.2rem 0}
 .comparison-legend i{display:inline-block;width:.9rem;vertical-align:middle;border-top:2px solid #b65310}
 [data-theme=dark] .comparison-legend i{border-color:#ffb268}
-.presentation .comparison-table table{table-layout:fixed;width:100%;min-width:640px}
-.presentation .comparison-table :is(th,td):first-child{width:28%;min-width:0;box-shadow:none}
-.presentation .comparison-table :is(th,td):nth-child(2){width:23%;min-width:0}
-.presentation .comparison-table :is(th,td):nth-child(3){width:49%;min-width:0}
+.presentation .comparison-table table{table-layout:fixed;width:100%;min-width:720px}
+.presentation .comparison-table :is(th,td):first-child{width:22%;min-width:0;text-align:left}
+.presentation .comparison-table :is(th,td):nth-child(2){width:19%;min-width:0}
+.presentation .comparison-table :is(th,td):nth-child(3){width:18%;min-width:0}
+.presentation .comparison-table :is(th,td):nth-child(4){width:41%;min-width:0}
 .presentation .comparison-table th{text-align:center}
-.comparison-indicator{display:block;font-size:.88rem;margin:0 0 .25rem;text-align:center}
+.comparison-indicator{display:block;font-size:.94rem;text-align:left;overflow-wrap:anywhere}
 .presentation .comparison-table button.result-cell{max-width:100%;padding:.42rem .5rem}
 .comparison-table .result-value strong{font-size:clamp(1.1rem,1.55vw,1.5rem)}
 .comparison-table .result-cell small{font-size:.76rem}
