@@ -66,7 +66,7 @@ function table(title,columns,rows,empty='Nenhum registro para os filtros selecio
   const column=(i)=>i===focus?' class="meeting-column"':'';
   const grid=rows.length?'<div class="table-scroll" tabindex="0" role="region" aria-label="'+h(title)+'"><table><thead><tr>'+columns.map((c,i)=>'<th scope="col"'+column(i)+'>'+h(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+column(i)+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody>'+(footer.length?'<tfoot><tr><th scope="row">'+footer[0]+'</th>'+footer.slice(1).map((c,i)=>'<td'+column(i+1)+'>'+c+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>':'<p class="empty">'+h(empty)+'</p>';
   const scrollControl=rows.length&&focus>=0?'<div class="horizontal-control" hidden><label>Rolar colunas <input type="range" min="0" max="0" value="0" aria-label="Rolagem horizontal de '+h(title)+'"></label></div>':'';
-  return '<section class="table-box"><h2 class="table-title">'+h(title)+'</h2>'+scrollControl+grid+'</section>';
+  return '<section class="table-box'+(focus>=0?' presentation-table':'')+'"><h2 class="table-title">'+h(title)+'</h2>'+(focus>=0?'<p class="table-count">'+rows.length+' indicadores · — sem registro na competência</p>':'')+scrollControl+grid+'</section>';
 }
 const metaStatus={
   'Dentro da Meta':{tone:'met',icon:'✓',label:'Meta atingida'},
@@ -118,8 +118,7 @@ function presentation(){
   const reference=earlier.includes(compareMonth)?compareMonth:earlier[0];
   const current=history.filter(r=>r.month===month);
   const previous=history.filter(r=>r.month===reference);
-  const compareIds=[...new Set([...current,...previous].map(r=>r.indicator))];
-  const summaryIds=[...new Set(history.filter(r=>r.month<=month).map(r=>r.indicator))];
+  const indicatorIds=data.indicators.map(indicator=>indicator.id);
   const periods=[...new Set([month,...earlier])];
   const byPeriod=new Map(history.map(r=>[r.month+'|'+r.indicator,r]));
   const displayRecord=r=>{
@@ -162,13 +161,13 @@ function presentation(){
   }
   if(tab===1)return heading+filters+tabs+statusLegend()+table('Resultados da unidade',
     ['Indicador','Meta · '+period(month),'Resultado · '+period(month),reference?'Resultado · '+period(reference):'Competência anterior'],
-    compareIds.map(id=>{
+    indicatorIds.map(id=>{
       const r=byPeriod.get(month+'|'+id),p=byPeriod.get(reference+'|'+id);
-      return ['<strong>'+h(name(r??p))+'</strong>',r?h(display(r,r.goal,'goal')):'—',displayRecord(r),displayRecord(p)];
+      return ['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',r?h(display(r,r.goal,'goal')):'—',displayRecord(r),displayRecord(p)];
     }), 'Nenhum resultado importado ou validado para as competências selecionadas.',['Nota final','—',grade(month),grade(reference)],2);
   return heading+filters+tabs+statusLegend()+table('Série histórica · resultados e pontos',
     ['Indicador',...periods.map(period)],
-    summaryIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(byPeriod.get(m+'|'+id)))]),
+    indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(byPeriod.get(m+'|'+id)))]),
     'Nenhum resultado importado ou validado até a competência selecionada.',
     ['Nota final',...periods.map(grade)],1);
 }
@@ -184,14 +183,18 @@ function overview(presenting=false){
   return '<div class="cards">'+cards.map(([label,v,detail])=>'<section class="card metric"><div class="label">'+h(label)+'</div><div class="value">'+h(v)+'</div><small class="muted">'+h(detail)+'</small></section>').join('')+'</div><div class="panels">'+chart()+(presenting?rankPanel(ranks.filter(r=>r.id===unit)):rankPanel(ranks))+'</div>';
 }
 const match=r=>name(r).toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'));
-let tableResize;
+let tableResize, tableScrollAbort;
 function connectTableScroll(){
   tableResize?.disconnect();
+  tableScrollAbort?.abort();
+  tableScrollAbort=new AbortController();
   const control=$('main').querySelector('.horizontal-control');
   if(!control)return;
   const scroller=control.nextElementSibling;
   const slider=control.querySelector('input');
   const refresh=()=>{
+    const available=window.innerHeight-scroller.getBoundingClientRect().top-16;
+    scroller.style.maxHeight=Math.max(210,Math.floor(available))+'px';
     slider.max=Math.max(0,scroller.scrollWidth-scroller.clientWidth);
     slider.value=scroller.scrollLeft;
     control.hidden=Number(slider.max)===0;
@@ -202,6 +205,7 @@ function connectTableScroll(){
   tableResize=new ResizeObserver(refresh);
   tableResize.observe(scroller);
   tableResize.observe(scroller.querySelector('table'));
+  window.addEventListener('resize',refresh,{signal:tableScrollAbort.signal});
 }
 function render(){
   const view=location.hash.slice(1)||'overview';
