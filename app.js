@@ -110,6 +110,66 @@ function resultsTable(rows,title='Resultados por indicador'){
 function unitHistory(){
   return data.rows.filter(r=>r.unit===unit&&['importado','validado'].includes(r.state));
 }
+let cellDetails=[],activeCell,hideDetailTimer;
+function hideCellDetail(){
+  clearTimeout(hideDetailTimer);
+  const tooltip=$('indicator-detail');
+  if(tooltip)tooltip.hidden=true;
+  activeCell?.removeAttribute('aria-describedby');
+  activeCell=null;
+}
+function showCellDetail(anchor){
+  const detail=cellDetails[Number(anchor.dataset.indicatorDetail)];
+  const tooltip=$('indicator-detail');
+  if(!detail||!tooltip)return;
+  hideCellDetail();
+  const {record,indicator,months,byPeriod}=detail;
+  const usePoints=indicator.type==='TEXTO';
+  const values=months.map(m=>{
+    const row=byPeriod.get(m+'|'+indicator.id);
+    const value=usePoints?row?.points:row?.value;
+    return Domain.number(value);
+  });
+  const finite=values.filter(v=>v!==null),low=Math.min(0,...finite),high=Math.max(0,...finite);
+  const scale=high-low||1;
+  const bottom=v=>(v-low)*100/scale;
+  const bars=months.map((m,i)=>{
+    const v=values[i],row=byPeriod.get(m+'|'+indicator.id);
+    const value=v===null?'Sem registro':usePoints?numeric(v)+' pts':display(row,v);
+    const caption=period(m)+' · '+value;
+    const mark=v===null?'': '<i style="--start:'+bottom(Math.min(0,v))+'%;--bar:'+Math.abs(v)*100/scale+'%"></i>';
+    return '<li class="'+(m===record.month?'current':'')+(v===null?' absent':'')+'" title="'+h(caption)+'"><span class="sr">'+h(caption)+'</span><div class="trend-track" aria-hidden="true">'+mark+'</div><small aria-hidden="true">'+h(period(m).slice(0,3))+'</small></li>';
+  }).join('');
+  tooltip.innerHTML='<strong>'+h(indicator.name)+'</strong><div class="indicator-detail-summary"><span>'+h(period(record.month))+'</span><span>Meta <b>'+h(display(record,record.goal,'goal'))+'</b></span><span>Resultado <b>'+h(display(record,record.value))+'</b></span>'+(record.points==null?'':'<span>Pontos <b>'+h(numeric(record.points))+'</b></span>')+'</div>'+
+    '<p class="trend-label">'+(usePoints?'Evolução dos pontos':'Evolução do resultado')+'</p>'+
+    (finite.length?'<ol class="trend-bars" style="--baseline:'+bottom(0)+'%">'+bars+'</ol>':'<p class="muted">Sem valores disponíveis para o gráfico.</p>');
+  tooltip.hidden=false;
+  activeCell=anchor;
+  anchor.setAttribute('aria-describedby','indicator-detail');
+  const rect=anchor.getBoundingClientRect();
+  const width=tooltip.offsetWidth,height=tooltip.offsetHeight;
+  tooltip.style.left=Math.max(8,Math.min(rect.left,window.innerWidth-width-8))+'px';
+  const above=rect.top-height-8;
+  tooltip.style.top=(above>=8?above:Math.max(8,Math.min(rect.bottom+8,window.innerHeight-height-8)))+'px';
+}
+function connectIndicatorDetails(){
+  const main=$('main');
+  const tooltip=$('indicator-detail');
+  if(!tooltip)return;
+  const hideSoon=()=>{clearTimeout(hideDetailTimer);hideDetailTimer=setTimeout(hideCellDetail,140);};
+  main.querySelectorAll('[data-indicator-detail]').forEach(anchor=>{
+    anchor.addEventListener('pointerenter',()=>showCellDetail(anchor));
+    anchor.addEventListener('pointerleave',hideSoon);
+    anchor.addEventListener('focus',()=>showCellDetail(anchor));
+    anchor.addEventListener('blur',hideSoon);
+    anchor.addEventListener('click',()=>showCellDetail(anchor));
+  });
+  tooltip.addEventListener('pointerenter',()=>clearTimeout(hideDetailTimer));
+  tooltip.addEventListener('pointerleave',hideSoon);
+  main.querySelector('.table-scroll')?.addEventListener('scroll',hideCellDetail,{passive:true});
+  window.addEventListener('scroll',hideCellDetail,{passive:true,signal:tableScrollAbort.signal});
+  window.addEventListener('resize',hideCellDetail,{signal:tableScrollAbort.signal});
+}
 function presentation(){
   if(!unit)unit=data.units.find(u=>currentRows(false).some(r=>r.unit===u.id))?.id??data.units[0]?.id??'';
   const history=unitHistory();
@@ -121,11 +181,20 @@ function presentation(){
   const indicatorIds=data.indicators.map(indicator=>indicator.id);
   const periods=[...new Set([month,...earlier])];
   const byPeriod=new Map(history.map(r=>[r.month+'|'+r.indicator,r]));
-  const displayRecord=r=>{
-    if(!r)return '<span class="muted">—</span>';
-    const tone=metaStatus[r.status]?.tone??'neutral';
-    return '<div class="result-cell '+tone+'"><div class="result-value">'+statusMarker(r.status)+'<strong>'+h(display(r,r.value))+'</strong></div>'+
-      (r.points==null?'':'<small>'+h(numeric(r.points))+' pts</small>')+'</div>';
+  const configurations=new Map(data.rows.filter(r=>r.unit===unit).map(r=>[r.month+'|'+r.indicator,r]));
+  const tooltip='<aside id="indicator-detail" class="indicator-detail" role="tooltip" hidden></aside>';
+  const displayRecord=(id,m)=>{
+    const key=m+'|'+id;
+    const result=byPeriod.get(key);
+    const config=configurations.get(key);
+    if(!config)return '<span class="muted">—</span>';
+    const record=result??{...config,value:null,points:null,status:''};
+    const indicator=byId(data.indicators,id);
+    const tone=metaStatus[record.status]?.tone??'neutral';
+    const index=cellDetails.push({record,indicator,months:[...periods].reverse(),byPeriod})-1;
+    return '<button type="button" class="result-cell '+tone+'" data-indicator-detail="'+index+'"><span class="result-value">'+statusMarker(record.status)+'<strong>'+h(display(record,record.value))+'</strong></span>'+
+      '<small class="cell-goal">Meta '+h(display(record,record.goal,'goal'))+'</small>'+
+      (record.points==null?'':'<small>'+h(numeric(record.points))+' pts</small>')+'</button>';
   };
   const grade=m=>{
     const value=Domain.totals(history.filter(r=>r.month===m),data.indicators).grade;
@@ -160,16 +229,14 @@ function presentation(){
     return heading+filters+tabs+cards+'<div class="panels">'+chart()+followup+'</div>';
   }
   if(tab===1)return heading+filters+tabs+statusLegend()+table('Resultados da unidade',
-    ['Indicador','Meta · '+period(month),'Resultado · '+period(month),reference?'Resultado · '+period(reference):'Competência anterior'],
-    indicatorIds.map(id=>{
-      const r=byPeriod.get(month+'|'+id),p=byPeriod.get(reference+'|'+id);
-      return ['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',r?h(display(r,r.goal,'goal')):'—',displayRecord(r),displayRecord(p)];
-    }), 'Nenhum resultado importado ou validado para as competências selecionadas.',['Nota final','—',grade(month),grade(reference)],2);
+    ['Indicador','Resultado · '+period(month),reference?'Resultado · '+period(reference):'Competência anterior'],
+    indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',displayRecord(id,month),displayRecord(id,reference)]),
+    'Nenhum resultado importado ou validado para as competências selecionadas.',['Nota final',grade(month),grade(reference)],1)+tooltip;
   return heading+filters+tabs+statusLegend()+table('Série histórica · resultados e pontos',
     ['Indicador',...periods.map(period)],
-    indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(byPeriod.get(m+'|'+id)))]),
+    indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(id,m))]),
     'Nenhum resultado importado ou validado até a competência selecionada.',
-    ['Nota final',...periods.map(grade)],1);
+    ['Nota final',...periods.map(grade)],1)+tooltip;
 }
 function overview(presenting=false){
   const rows=presenting?unitHistory().filter(r=>r.month===month):currentRows(), ranks=rankRows(), included=ranks.filter(r=>(!unit||r.id===unit)&&r.grade!==null);
@@ -208,6 +275,8 @@ function connectTableScroll(){
   window.addEventListener('resize',refresh,{signal:tableScrollAbort.signal});
 }
 function render(){
+  hideCellDetail();
+  cellDetails=[];
   const view=location.hash.slice(1)||'overview';
   document.body.classList.toggle('presentation',view==='present');
   document.title='iNOVA Indicadores · '+(nav.find(r=>r[0]===view)?.[2]??'Apresentação');
@@ -256,6 +325,7 @@ function render(){
   }
   $('main').innerHTML=html;
   connectTableScroll();
+  connectIndicatorDetails();
   if($('month'))$('month').onchange=e=>{if(e.target.value){month=e.target.value;render();}};
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;compareMonth='';render();};
   if($('compare-month'))$('compare-month').onchange=e=>{compareMonth=e.target.value;render();};
@@ -346,7 +416,7 @@ document.addEventListener('click',async e=>{
 });
 document.addEventListener('keydown',e=>{
   if(location.hash!=='#present'||$('dialog').open)return;
-  if(e.key==='Escape')location.hash='overview';
+  if(e.key==='Escape'){if(activeCell){hideCellDetail();return;}location.hash='overview';}
   if(e.target?.closest?.('input,select,textarea,.table-scroll'))return;
   if(['ArrowRight','ArrowLeft'].includes(e.key)){tab=(tab+(e.key==='ArrowRight'?1:2))%3;render();}
 });
