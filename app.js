@@ -228,17 +228,14 @@ function presentation(){
     return '<strong class="final-grade '+(met?'met':'missed')+'" aria-label="'+h(numeric(value)+(met?', nota igual ou superior a 7':', nota abaixo de 7'))+'">'+h(numeric(value))+'</strong>';
   };
   const selectedUnit=byId(data.units,unit);
-  const filters='<div class="filters"><label>Unidade<select id="unit">'+data.units.map(u=>opt(u.id,u.id===u.name?u.name:u.id+' · '+u.name,unit)).join('')+'</select></label>'+
-    '<label>Competência da reunião<input id="month" type="month" value="'+h(month)+'"></label></div>';
   const titles=presentationViews;
-  const tabs='<nav class="presentation-tabs actions" aria-label="Telas da apresentação">'+titles.map((title,i)=>button(title,'data-tab="'+i+'" aria-pressed="'+(tab===i)+'"',tab===i)).join('')+'</nav>';
   const compactToolbar=title=>'<header class="comparison-toolbar"><div class="comparison-brand">'+presentationLogo+'<div><h1>'+h(title)+'</h1><p class="muted">'+h((selectedUnit?.name??'Unidade indisponível')+' · '+period(month))+'</p></div></div>'+
       '<div class="comparison-controls"><label>Unidade<select id="unit">'+data.units.map(u=>opt(u.id,u.name,unit)).join('')+'</select></label>'+
       '<label>Competência<input id="month" type="month" value="'+h(month)+'"></label>'+
       (tab===1?'<label>Mês de comparação<select id="compare-month"'+(earlier.length?'':' disabled')+'>'+(earlier.length?earlier.map(m=>opt(m,period(m),reference)).join(''):opt('','Sem mês anterior',''))+'</select></label>':'')+
       '<label>Visualização<select id="presentation-view">'+titles.map((label,i)=>opt(String(i),label,String(tab))).join('')+'</select></label>'+
       button(theme==='dark'?'Tema claro':'Tema escuro','data-presentation-theme')+button('Sair','data-exit')+'</div>'+
-      '<div class="comparison-legend">'+statusLegend()+(tab===1?'':'<span><i aria-hidden="true"></i> Meta do mês</span>')+'</div></header>';
+      (tab===0?'':'<div class="comparison-legend">'+statusLegend()+(tab===1?'':'<span><i aria-hidden="true"></i> Meta do mês</span>')+'</div>')+'</header>';
   if(tab===3){
     const priorDate=new Date(month+'-01T00:00:00Z');
     priorDate.setUTCMonth(priorDate.getUTCMonth()-1);
@@ -253,7 +250,6 @@ function presentation(){
         '<div class="comparison-trend">'+indicatorTrend({record:{month},indicator,months:[...periods].reverse(),byPeriod,configurations},false)+'</div>'
       ]), 'Nenhum indicador configurado para esta unidade nas competências exibidas.', ['Nota final',grade(month),grade(priorMonth),''],1,' comparison-table',compactToolbar(title))+tooltip;
   }
-  const heading='<div class="presentation-heading-brand">'+presentationLogo+head(titles[tab],(selectedUnit?.name??'Unidade indisponível')+' · '+period(month),button('Anterior','data-slide="-1"')+button('Próximo','data-slide="1"')+button(theme==='dark'?'Tema claro':'Tema escuro','data-presentation-theme')+button('Sair','data-exit'))+'</div>';
   if(tab===0){
     const score=Domain.totals(current,data.indicators);
     const prior=Domain.totals(previous,data.indicators);
@@ -271,7 +267,7 @@ function presentation(){
     const followup='<div class="card"><h2>Acompanhamento da competência</h2><p class="muted">'+outside.length+' fora da meta · '+noResult.length+' sem resultado cadastrado</p>'+
       (outside.length?'<ul class="follow-up">'+[...outside].sort((a,b)=>(b.weight??0)-(a.weight??0)).map(r=>'<li>'+statusMarker(r.status)+'<span>'+h(name(r))+'</span><strong>'+h(numeric(r.weight))+' peso</strong></li>').join('')+'</ul>':'<p class="muted">Sem indicadores registrados fora da meta.</p>')+
       '</div>';
-    return heading+filters+tabs+cards+'<div class="panels">'+chart()+followup+'</div>';
+    return compactToolbar(titles[tab])+'<div class="unit-overview-scroll">'+cards+'<div class="panels">'+chart()+followup+'</div></div>';
   }
   if(tab===1)return table('Comparativo de resultados',
     ['Indicador','Resultado · '+period(month),reference?'Resultado · '+period(reference):'Competência anterior'],
@@ -327,7 +323,7 @@ function render(){
   cellDetails=[];
   const view=location.hash.slice(1)||'overview';
   document.body.classList.toggle('presentation',view==='present');
-  document.body.classList.toggle('presentation-compact',view==='present'&&tab!==0);
+  document.body.classList.toggle('presentation-compact',view==='present');
   document.title='iNOVA Indicadores · '+(nav.find(r=>r[0]===view)?.[2]??'Apresentação');
   $('crumb').textContent=nav.find(r=>r[0]===view)?.[2]??'Visão geral';
   $('profile').innerHTML=(serverMode?[active]:raw.users.filter(u=>u.active)).map(u=>opt(u.id,u.name,actorId)).join('');
