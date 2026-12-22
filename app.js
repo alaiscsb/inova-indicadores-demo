@@ -123,26 +123,41 @@ function showCellDetail(anchor){
   const tooltip=$('indicator-detail');
   if(!detail||!tooltip)return;
   hideCellDetail();
-  const {record,indicator,months,byPeriod}=detail;
+  const {record,indicator,months,byPeriod,configurations}=detail;
   const usePoints=indicator.type==='TEXTO';
   const values=months.map(m=>{
     const row=byPeriod.get(m+'|'+indicator.id);
     const value=usePoints?row?.points:row?.value;
     return Domain.number(value);
   });
-  const finite=values.filter(v=>v!==null),low=Math.min(0,...finite),high=Math.max(0,...finite);
+  const goals=months.map(m=>{
+    const config=configurations.get(m+'|'+indicator.id);
+    if(usePoints||!config)return null;
+    return ['ge0','le0','eq0'].includes(config.rule)?0:Domain.number(config.goal);
+  });
+  const finite=[...values,...goals].filter(v=>v!==null);
+  const hasGoal=goals.some(v=>v!==null);
+  const low=Math.min(0,...finite),high=Math.max(0,...finite);
   const scale=high-low||1;
-  const bottom=v=>(v-low)*100/scale;
+  // Keep markers at the extrema inside the chart border.
+  const bottom=v=>5+(v-low)*90/scale;
+  const x=i=>(i+.5)*100/months.length;
+  const y=v=>100-bottom(v);
   const bars=months.map((m,i)=>{
-    const v=values[i],row=byPeriod.get(m+'|'+indicator.id);
+    const v=values[i],row=byPeriod.get(m+'|'+indicator.id),goal=goals[i];
+    const goalRow=configurations.get(m+'|'+indicator.id);
     const value=v===null?'Sem registro':usePoints?numeric(v)+' pts':display(row,v);
-    const caption=period(m)+' · '+value;
-    const mark=v===null?'': '<i style="--start:'+bottom(Math.min(0,v))+'%;--bar:'+Math.abs(v)*100/scale+'%"></i>';
-    return '<li class="'+(m===record.month?'current':'')+(v===null?' absent':'')+'" title="'+h(caption)+'"><span class="sr">'+h(caption)+'</span><div class="trend-track" aria-hidden="true">'+mark+'</div><small aria-hidden="true">'+h(period(m).slice(0,3))+'</small></li>';
+    const caption=period(m)+' · '+value+(goal===null?'':' · Meta '+display(goalRow,goal,'goal'));
+    const mark=v===null?'': '<i style="--start:'+bottom(Math.min(0,v))+'%;--bar:'+Math.abs(v)*90/scale+'%"></i>';
+    const marker=goal===null?'':'<b class="trend-goal-mark" style="--goal:'+bottom(goal)+'%"></b>';
+    return '<li class="'+(m===record.month?'current':'')+(v===null?' absent':'')+'" title="'+h(caption)+'"><span class="sr">'+h(caption)+'</span><div class="trend-track" aria-hidden="true">'+mark+marker+'</div><small aria-hidden="true">'+h(period(m).slice(0,3))+'</small></li>';
   }).join('');
+  const segments=goals.map((goal,i)=>goal!==null&&i>0&&goals[i-1]!==null
+    ?'M'+x(i-1)+','+y(goals[i-1])+' L'+x(i)+','+y(goal):'').join(' ');
+  const line=hasGoal?'<svg class="trend-goal-line" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+segments+'" vector-effect="non-scaling-stroke"/></svg>':'';
   tooltip.innerHTML='<strong>'+h(indicator.name)+'</strong><div class="indicator-detail-summary"><span>'+h(period(record.month))+'</span><span>Meta <b>'+h(display(record,record.goal,'goal'))+'</b></span><span>Resultado <b>'+h(display(record,record.value))+'</b></span>'+(record.points==null?'':'<span>Pontos <b>'+h(numeric(record.points))+'</b></span>')+'</div>'+
     '<p class="trend-label">'+(usePoints?'Evolução dos pontos':'Evolução do resultado')+'</p>'+
-    (finite.length?'<ol class="trend-bars" style="--baseline:'+bottom(0)+'%">'+bars+'</ol>':'<p class="muted">Sem valores disponíveis para o gráfico.</p>');
+    (finite.length?'<div class="trend-chart"><ol class="trend-bars" style="--baseline:'+bottom(0)+'%">'+bars+'</ol>'+line+'</div>'+(hasGoal?'<div class="trend-key"><span>▮ Resultado</span><span><i aria-hidden="true"></i> Meta do mês</span></div>':''):'<p class="muted">Sem valores disponíveis para o gráfico.</p>');
   tooltip.hidden=false;
   activeCell=anchor;
   anchor.setAttribute('aria-describedby','indicator-detail');
@@ -191,7 +206,7 @@ function presentation(){
     const record=result??{...config,value:null,points:null,status:''};
     const indicator=byId(data.indicators,id);
     const tone=metaStatus[record.status]?.tone??'neutral';
-    const index=cellDetails.push({record,indicator,months:[...periods].reverse(),byPeriod})-1;
+    const index=cellDetails.push({record,indicator,months:[...periods].reverse(),byPeriod,configurations})-1;
     return '<button type="button" class="result-cell '+tone+'" data-indicator-detail="'+index+'"><span class="result-value">'+statusMarker(record.status)+'<strong>'+h(display(record,record.value))+'</strong></span>'+
       '<small class="cell-goal">Meta '+h(display(record,record.goal,'goal'))+'</small>'+
       (record.points==null?'':'<small>'+h(numeric(record.points))+' pts</small>')+'</button>';

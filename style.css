@@ -72,3 +72,13 @@ button.result-cell small.cell-goal{font-weight:650;opacity:1;overflow-wrap:anywh
 .trend-track i{position:absolute;left:22%;right:22%;bottom:var(--start);height:max(2px,var(--bar));background:var(--muted);border-radius:3px 3px 0 0}
 .trend-bars .current i{background:var(--brand)}.trend-bars .current small{font-weight:800;color:var(--brand)}
 .trend-bars small{font-size:.64rem;color:var(--muted)}.trend-bars .absent small{opacity:.65}
+
+.trend-chart{position:relative;--goal-ink:#b65310}
+[data-theme=dark] .trend-chart{--goal-ink:#ffb268}
+.trend-chart .trend-bars{gap:0}
+.trend-goal-line{position:absolute;inset:0 0 auto;width:100%;height:64px;pointer-events:none;overflow:visible}
+.trend-goal-line path{stroke:var(--goal-ink);stroke-width:1.5;fill:none}
+.trend-goal-mark{position:absolute;z-index:1;left:50%;bottom:var(--goal);width:7px;height:7px;transform:translate(-50%,50%);border:1px solid var(--surface);border-radius:50%;background:var(--goal-ink)}
+.trend-key{display:flex;gap:.7rem;margin-top:.25rem;font-size:.68rem;color:var(--muted)}
+.trend-key i{display:inline-block;width:.9rem;vertical-align:middle;border-top:2px solid #b65310}
+[data-theme=dark] .trend-key i{border-color:#ffb268}
