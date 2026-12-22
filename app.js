@@ -205,6 +205,7 @@ function presentation(){
   const periods=[...new Set([month,...earlier])];
   const byPeriod=new Map(history.map(r=>[r.month+'|'+r.indicator,r]));
   const configurations=new Map(data.rows.filter(r=>r.unit===unit).map(r=>[r.month+'|'+r.indicator,r]));
+  const indicatorsForPeriods=selectedPeriods=>indicatorIds.filter(id=>selectedPeriods.some(m=>configurations.has(m+'|'+id)));
   const tooltip='<aside id="indicator-detail" class="indicator-detail" role="tooltip" hidden></aside>';
   const displayRecord=(id,m)=>{
     const key=m+'|'+id;
@@ -242,7 +243,7 @@ function presentation(){
     priorDate.setUTCMonth(priorDate.getUTCMonth()-1);
     const priorMonth=priorDate.toISOString().slice(0,7);
     const title='Comparativo com gráfico';
-    const unitIndicators=data.indicators.filter(({id})=>configurations.has(month+'|'+id)||configurations.has(priorMonth+'|'+id));
+    const unitIndicators=indicatorsForPeriods([month,priorMonth]).map(id=>byId(data.indicators,id));
     return table(title,['Indicador','Mês selecionado · '+period(month),'Mês anterior · '+period(priorMonth),'Evolução do indicador'],
       unitIndicators.map(indicator=>[
         '<strong class="comparison-indicator">'+h(indicator.name)+'</strong>',
@@ -273,9 +274,9 @@ function presentation(){
   }
   if(tab===1)return heading+filters+tabs+statusLegend()+table('Resultados da unidade',
     ['Indicador','Resultado · '+period(month),reference?'Resultado · '+period(reference):'Competência anterior'],
-    indicatorIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',displayRecord(id,month),displayRecord(id,reference)]),
-    'Nenhum resultado importado ou validado para as competências selecionadas.',['Nota final',grade(month),grade(reference)],1)+tooltip;
-  const unitHistoryIds=indicatorIds.filter(id=>periods.some(m=>configurations.has(m+'|'+id)));
+    indicatorsForPeriods([month,reference]).map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',displayRecord(id,month),displayRecord(id,reference)]),
+    'Nenhum indicador configurado para esta unidade nas competências exibidas.',['Nota final',grade(month),grade(reference)],1)+tooltip;
+  const unitHistoryIds=indicatorsForPeriods(periods);
   return table('Histórico por indicador',
     ['Indicador',...periods.map(period)],
     unitHistoryIds.map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',...periods.map(m=>displayRecord(id,m))]),
