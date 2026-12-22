@@ -92,3 +92,29 @@ button.result-cell small.cell-goal{font-weight:650;opacity:1;overflow-wrap:anywh
 .presentation .history-table :is(th,td).meeting-column{min-width:clamp(195px,12.6vw,245px)}
 .presentation .history-table button.result-cell{max-width:none;padding:.52rem .55rem}
 .presentation .history-table .result-value strong{font-size:.98rem}
+
+.comparison-toolbar{display:grid;grid-template-columns:minmax(12rem,1fr) auto;align-items:end;gap:.65rem 1.15rem;padding:1rem 1.15rem .35rem}
+.comparison-toolbar h1{font-size:clamp(1.45rem,3vw,2.45rem)}
+.comparison-toolbar p{margin:.15rem 0 0}
+.comparison-controls{display:flex;align-items:end;gap:.45rem .7rem;flex-wrap:wrap}
+.comparison-controls label{display:grid;gap:.2rem;color:var(--muted);font-size:.76rem;font-weight:650}
+.comparison-controls button,.comparison-controls input,.comparison-controls select{font-size:.88rem}
+.comparison-legend{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:.2rem .9rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+.comparison-legend .status-legend{margin:.2rem 0}
+.comparison-legend i{display:inline-block;width:.9rem;vertical-align:middle;border-top:2px solid #b65310}
+[data-theme=dark] .comparison-legend i{border-color:#ffb268}
+.presentation .comparison-table table{table-layout:fixed;width:100%;min-width:640px}
+.presentation .comparison-table :is(th,td):first-child{width:28%;min-width:0;box-shadow:none}
+.presentation .comparison-table :is(th,td):nth-child(2){width:23%;min-width:0}
+.presentation .comparison-table :is(th,td):nth-child(3){width:49%;min-width:0}
+.presentation .comparison-table th{text-align:center}
+.comparison-indicator{display:block;font-size:.88rem;margin:0 0 .25rem;text-align:center}
+.presentation .comparison-table button.result-cell{max-width:100%;padding:.42rem .5rem}
+.comparison-table .result-value strong{font-size:clamp(1.1rem,1.55vw,1.5rem)}
+.comparison-table .result-cell small{font-size:.76rem}
+.comparison-trend{max-width:560px;margin:auto;text-align:left}
+.comparison-trend .trend-label{margin:0 0 .2rem}
+.comparison-trend .trend-track,.comparison-trend .trend-goal-line{height:77px}
+.comparison-trend .trend-bars small{font-size:.68rem}
+@media(max-width:850px){.comparison-toolbar{grid-template-columns:1fr;align-items:start}.comparison-toolbar h1{font-size:1.7rem}}
+@media(max-width:480px){.comparison-toolbar{padding:.6rem}.comparison-controls input,.comparison-controls select{max-width:100%}.comparison-legend{justify-content:flex-start}.comparison-controls{gap:.35rem}}
