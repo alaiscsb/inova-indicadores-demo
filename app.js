@@ -6,7 +6,7 @@ const nav = [
   ['plans','▱','Análises e ações'],['audit','◷','Auditoria'],['access','♙','Usuários e acesso']
 ];
 const serverMode=globalThis.RUNTIME==='institutional';
-const storageKey='inova-indicadores-2027-v1';
+const storageKey='inova-indicadores-public-historico-v1';
 function readStorage(kind,key){
   try{return window[kind].getItem(key);}catch{return null;}
 }
@@ -65,7 +65,8 @@ const tag=(label,cls='')=>'<span class="tag '+cls+'">'+h(label)+'</span>';
 function table(title,columns,rows,empty='Nenhum registro para os filtros selecionados.',footer=[],focus=-1){
   const column=(i)=>i===focus?' class="meeting-column"':'';
   const grid=rows.length?'<div class="table-scroll" tabindex="0" role="region" aria-label="'+h(title)+'"><table><thead><tr>'+columns.map((c,i)=>'<th scope="col"'+column(i)+'>'+h(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map((c,i)=>'<td'+column(i)+'>'+c+'</td>').join('')+'</tr>').join('')+'</tbody>'+(footer.length?'<tfoot><tr><th scope="row">'+footer[0]+'</th>'+footer.slice(1).map((c,i)=>'<td'+column(i+1)+'>'+c+'</td>').join('')+'</tr></tfoot>':'')+'</table></div>':'<p class="empty">'+h(empty)+'</p>';
-  return '<section class="table-box"><h2 class="table-title">'+h(title)+'</h2>'+grid+'</section>';
+  const scrollControl=rows.length&&focus>=0?'<div class="horizontal-control" hidden><label>Rolar colunas <input type="range" min="0" max="0" value="0" aria-label="Rolagem horizontal de '+h(title)+'"></label></div>':'';
+  return '<section class="table-box"><h2 class="table-title">'+h(title)+'</h2>'+scrollControl+grid+'</section>';
 }
 const metaStatus={
   'Dentro da Meta':{tone:'met',icon:'✓',label:'Meta atingida'},
@@ -83,9 +84,9 @@ function statusLegend(){
 }
 function head(title,desc,actions=''){return '<div class="heading"><div><h1>'+h(title)+'</h1><p class="sub">'+h(desc)+'</p></div><div class="actions">'+actions+'</div></div>';}
 function filters(search=false){
-  return '<div class="filters"><label>Competência<input id="month" type="month" value="'+h(month)+'"></label><label>Unidade<select id="unit">'+opt('','Todas as unidades',unit)+data.units.map(u=>opt(u.id,u.id+' · '+u.city,unit)).join('')+'</select></label>'+
+  return '<div class="filters"><label>Competência<input id="month" type="month" value="'+h(month)+'"></label><label>Unidade<select id="unit">'+opt('','Todas as unidades',unit)+data.units.map(u=>opt(u.id,u.city?u.id+' · '+u.city:u.name,unit)).join('')+'</select></label>'+
     (search?'<label>Indicador<input id="query" type="search" value="'+h(query)+'" placeholder="Buscar pelo nome"></label>':'')+
-    tag(month.startsWith('2026')?'Histórico fictício de 2026':'Ambiente de protótipo')+'</div>';
+    tag(month.startsWith('2026')?'Histórico de 2026 · unidades com nomes genéricos':'Ambiente de protótipo')+'</div>';
 }
 function rankRows(m=month){return Domain.rankings(data.rows.filter(r=>r.month===m),data.indicators,data.units);}
 function rankPanel(rows){
@@ -134,7 +135,7 @@ function presentation(){
     return '<strong class="final-grade '+(met?'met':'missed')+'" aria-label="'+h(numeric(value)+(met?', nota igual ou superior a 7':', nota abaixo de 7'))+'">'+h(numeric(value))+'</strong>';
   };
   const selectedUnit=byId(data.units,unit);
-  const filters='<div class="filters"><label>Unidade<select id="unit">'+data.units.map(u=>opt(u.id,u.id+' · '+u.name,unit)).join('')+'</select></label>'+
+  const filters='<div class="filters"><label>Unidade<select id="unit">'+data.units.map(u=>opt(u.id,u.id===u.name?u.name:u.id+' · '+u.name,unit)).join('')+'</select></label>'+
     '<label>Competência da reunião<input id="month" type="month" value="'+h(month)+'"></label>'+
     (tab===1&&earlier.length?'<label>Comparar com<select id="compare-month">'+earlier.map(m=>opt(m,period(m),reference)).join('')+'</select></label>':'')+'</div>';
   const titles=['Visão da unidade','Comparativo de resultados','Histórico por indicador'];
@@ -183,6 +184,25 @@ function overview(presenting=false){
   return '<div class="cards">'+cards.map(([label,v,detail])=>'<section class="card metric"><div class="label">'+h(label)+'</div><div class="value">'+h(v)+'</div><small class="muted">'+h(detail)+'</small></section>').join('')+'</div><div class="panels">'+chart()+(presenting?rankPanel(ranks.filter(r=>r.id===unit)):rankPanel(ranks))+'</div>';
 }
 const match=r=>name(r).toLocaleLowerCase('pt-BR').includes(query.toLocaleLowerCase('pt-BR'));
+let tableResize;
+function connectTableScroll(){
+  tableResize?.disconnect();
+  const control=$('main').querySelector('.horizontal-control');
+  if(!control)return;
+  const scroller=control.nextElementSibling;
+  const slider=control.querySelector('input');
+  const refresh=()=>{
+    slider.max=Math.max(0,scroller.scrollWidth-scroller.clientWidth);
+    slider.value=scroller.scrollLeft;
+    control.hidden=Number(slider.max)===0;
+  };
+  scroller.addEventListener('scroll',()=>{slider.value=scroller.scrollLeft;},{passive:true});
+  slider.addEventListener('input',()=>{scroller.scrollLeft=Number(slider.value);});
+  refresh();
+  tableResize=new ResizeObserver(refresh);
+  tableResize.observe(scroller);
+  tableResize.observe(scroller.querySelector('table'));
+}
 function render(){
   const view=location.hash.slice(1)||'overview';
   document.body.classList.toggle('presentation',view==='present');
@@ -228,9 +248,10 @@ function render(){
     case 'present':
       html=presentation();break;
     default:
-      html=head('Monitoramento de indicadores','Acompanhe resultados, metas e desempenho das unidades da unidades demonstrativas.',button('Modo apresentação','data-present',true))+filters()+overview()+resultsTable(currentRows().slice(0,8),'Resultados da competência');
+      html=head('Monitoramento de indicadores','Acompanhe resultados, metas e desempenho das unidades avaliadas.',button('Modo apresentação','data-present',true))+filters()+overview()+resultsTable(currentRows(),'Resultados da competência');
   }
   $('main').innerHTML=html;
+  connectTableScroll();
   if($('month'))$('month').onchange=e=>{if(e.target.value){month=e.target.value;render();}};
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;compareMonth='';render();};
   if($('compare-month'))$('compare-month').onchange=e=>{compareMonth=e.target.value;render();};

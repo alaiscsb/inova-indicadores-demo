@@ -1,5 +1,5 @@
 # iNOVA Indicadores · demonstração
 
-Demonstração pública com unidades e resultados fictícios.
+Demonstração pública com 957 resultados históricos, 18 indicadores e seis unidades identificadas por letras. Códigos de origem e nomes e cidades das unidades foram excluídos dos arquivos publicados.
 
-A versão publicada acompanha a branch main pelo GitHub Pages. O código de interface está em app.js e style.css. As regras de avaliação estão em domain.js e os dados simulados estão em catalog.js e history.local.js.
+GitHub Pages acompanha a branch main.

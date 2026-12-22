@@ -44,4 +44,9 @@
 .plot button.unscored span:first-child{visibility:hidden}
 .follow-up{list-style:none;padding:0;margin:.6rem 0;display:grid;gap:.3rem}.follow-up li{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.45rem;padding:.32rem 0;border-bottom:1px solid var(--line)}.follow-up strong{color:var(--muted);font-size:.78rem}
 
+.table-scroll{scrollbar-color:var(--muted) var(--soft);scrollbar-width:auto}
+.horizontal-control{background:var(--surface);padding:.35rem 1rem .55rem;border-bottom:1px solid var(--line)}
+.horizontal-control label{display:flex;align-items:center;gap:.75rem;color:var(--muted);font-size:.8rem}
+.horizontal-control input{flex:1;min-width:0;margin:0;padding:0;border:0;accent-color:var(--brand)}
+
 .demo-note{text-align:center;padding:.36rem .7rem;background:var(--soft);color:var(--brand);font-size:.78rem;font-weight:700}
