@@ -192,6 +192,7 @@ function connectIndicatorDetails(){
   window.addEventListener('scroll',hideCellDetail,{passive:true,signal:tableScrollAbort.signal});
   window.addEventListener('resize',hideCellDetail,{signal:tableScrollAbort.signal});
 }
+const presentationLogo='<img class="brand-light" src="assets/logo-inova-cor.webp" alt="Fundação iNOVA Capixaba"><img class="brand-dark" src="assets/logo-inova-branco.webp" alt="Fundação iNOVA Capixaba">';
 const presentationViews=['Visão da unidade','Comparativo de resultados','Histórico por indicador','Comparativo com gráfico'];
 function presentation(){
   if(!unit)unit=data.units.find(u=>currentRows(false).some(r=>r.unit===u.id))?.id??data.units[0]?.id??'';
@@ -228,16 +229,16 @@ function presentation(){
   };
   const selectedUnit=byId(data.units,unit);
   const filters='<div class="filters"><label>Unidade<select id="unit">'+data.units.map(u=>opt(u.id,u.id===u.name?u.name:u.id+' · '+u.name,unit)).join('')+'</select></label>'+
-    '<label>Competência da reunião<input id="month" type="month" value="'+h(month)+'"></label>'+
-    (tab===1&&earlier.length?'<label>Comparar com<select id="compare-month">'+earlier.map(m=>opt(m,period(m),reference)).join('')+'</select></label>':'')+'</div>';
+    '<label>Competência da reunião<input id="month" type="month" value="'+h(month)+'"></label></div>';
   const titles=presentationViews;
   const tabs='<nav class="presentation-tabs actions" aria-label="Telas da apresentação">'+titles.map((title,i)=>button(title,'data-tab="'+i+'" aria-pressed="'+(tab===i)+'"',tab===i)).join('')+'</nav>';
-  const compactToolbar=title=>'<header class="comparison-toolbar"><div class="comparison-brand"><img class="brand-light" src="assets/logo-inova-cor.webp" alt="Fundação iNOVA Capixaba"><img class="brand-dark" src="assets/logo-inova-branco.webp" alt="Fundação iNOVA Capixaba"><div><h1>'+h(title)+'</h1><p class="muted">'+h((selectedUnit?.name??'Unidade indisponível')+' · '+period(month))+'</p></div></div>'+
+  const compactToolbar=title=>'<header class="comparison-toolbar"><div class="comparison-brand">'+presentationLogo+'<div><h1>'+h(title)+'</h1><p class="muted">'+h((selectedUnit?.name??'Unidade indisponível')+' · '+period(month))+'</p></div></div>'+
       '<div class="comparison-controls"><label>Unidade<select id="unit">'+data.units.map(u=>opt(u.id,u.name,unit)).join('')+'</select></label>'+
       '<label>Competência<input id="month" type="month" value="'+h(month)+'"></label>'+
+      (tab===1?'<label>Mês de comparação<select id="compare-month"'+(earlier.length?'':' disabled')+'>'+(earlier.length?earlier.map(m=>opt(m,period(m),reference)).join(''):opt('','Sem mês anterior',''))+'</select></label>':'')+
       '<label>Visualização<select id="presentation-view">'+titles.map((label,i)=>opt(String(i),label,String(tab))).join('')+'</select></label>'+
       button(theme==='dark'?'Tema claro':'Tema escuro','data-presentation-theme')+button('Sair','data-exit')+'</div>'+
-      '<div class="comparison-legend">'+statusLegend()+'<span><i aria-hidden="true"></i> Meta do mês</span></div></header>';
+      '<div class="comparison-legend">'+statusLegend()+(tab===1?'':'<span><i aria-hidden="true"></i> Meta do mês</span>')+'</div></header>';
   if(tab===3){
     const priorDate=new Date(month+'-01T00:00:00Z');
     priorDate.setUTCMonth(priorDate.getUTCMonth()-1);
@@ -252,7 +253,7 @@ function presentation(){
         '<div class="comparison-trend">'+indicatorTrend({record:{month},indicator,months:[...periods].reverse(),byPeriod,configurations},false)+'</div>'
       ]), 'Nenhum indicador configurado para esta unidade nas competências exibidas.', ['Nota final',grade(month),grade(priorMonth),''],1,' comparison-table',compactToolbar(title))+tooltip;
   }
-  const heading=head(titles[tab],(selectedUnit?.name??'Unidade indisponível')+' · '+period(month),button('Anterior','data-slide="-1"')+button('Próximo','data-slide="1"')+button(theme==='dark'?'Tema claro':'Tema escuro','data-presentation-theme')+button('Sair','data-exit'));
+  const heading='<div class="presentation-heading-brand">'+presentationLogo+head(titles[tab],(selectedUnit?.name??'Unidade indisponível')+' · '+period(month),button('Anterior','data-slide="-1"')+button('Próximo','data-slide="1"')+button(theme==='dark'?'Tema claro':'Tema escuro','data-presentation-theme')+button('Sair','data-exit'))+'</div>';
   if(tab===0){
     const score=Domain.totals(current,data.indicators);
     const prior=Domain.totals(previous,data.indicators);
@@ -272,10 +273,10 @@ function presentation(){
       '</div>';
     return heading+filters+tabs+cards+'<div class="panels">'+chart()+followup+'</div>';
   }
-  if(tab===1)return heading+filters+tabs+statusLegend()+table('Resultados da unidade',
+  if(tab===1)return table('Comparativo de resultados',
     ['Indicador','Resultado · '+period(month),reference?'Resultado · '+period(reference):'Competência anterior'],
     indicatorsForPeriods([month,reference]).map(id=>['<strong>'+h(byId(data.indicators,id)?.name??id)+'</strong>',displayRecord(id,month),displayRecord(id,reference)]),
-    'Nenhum indicador configurado para esta unidade nas competências exibidas.',['Nota final',grade(month),grade(reference)],1)+tooltip;
+    'Nenhum indicador configurado para esta unidade nas competências exibidas.',['Nota final',grade(month),grade(reference)],1,' comparison-results-table',compactToolbar('Comparativo de resultados'))+tooltip;
   const unitHistoryIds=indicatorsForPeriods(periods);
   return table('Histórico por indicador',
     ['Indicador',...periods.map(period)],
@@ -326,7 +327,7 @@ function render(){
   cellDetails=[];
   const view=location.hash.slice(1)||'overview';
   document.body.classList.toggle('presentation',view==='present');
-  document.body.classList.toggle('presentation-compact',view==='present'&&(tab===2||tab===3));
+  document.body.classList.toggle('presentation-compact',view==='present'&&tab!==0);
   document.title='iNOVA Indicadores · '+(nav.find(r=>r[0]===view)?.[2]??'Apresentação');
   $('crumb').textContent=nav.find(r=>r[0]===view)?.[2]??'Visão geral';
   $('profile').innerHTML=(serverMode?[active]:raw.users.filter(u=>u.active)).map(u=>opt(u.id,u.name,actorId)).join('');
