@@ -28,6 +28,7 @@ const productionFixtures={
   HDDS:[['prod-hdds-urg','Atendimentos de urgência',3100],['prod-hdds-cir','Cirurgias',330]],
   HESA:[['prod-hesa-obs','Atendimentos obstétricos',780],['prod-hesa-saidas','Saídas hospitalares',540]]
 };
+const historyMonths=months.slice(0,10);
 export function demo(){
   const s=legacy();
   for(const bucket of ['applicability','targets','entries','compliance']){
@@ -36,7 +37,7 @@ export function demo(){
   s.closures={};
   for(const [unitIndex,[unit]] of units.entries()){
     s.components[unit]??=productionFixtures[unit].map(([id,name])=>({id,name,measure:'procedimentos',from:months[0],to:months.at(-1)}));
-    for(const [j,m] of months.slice(0,3).entries()){
+    for(const [j,m] of historyMonths.entries()){
       const targets=[0,100,100,100,2,100,.5+j*.05,30,5,2,3];
       for(const [i,item] of indicators.entries()){
         const k=key(unit,m,item.id),goal=targets[i];
@@ -57,17 +58,17 @@ export function demo(){
       if(j<2)s.closures[key(unit,m)]='Fechada';
     }
   }
-  s.fixtureVersion=4;
+  s.fixtureVersion=5;
   return s;
 }
 export function withInitialQuarter(saved){
-  if(saved.fixtureVersion>=4)return saved;
+  if(saved.fixtureVersion>=5)return saved;
   const s=structuredClone(saved),initial=demo(),old=legacy();
   s.closures??={};
   for(const [unit] of units){
     const componentList=s.components[unit];
-    if(componentList&&JSON.stringify(componentList)!==JSON.stringify(old.components[unit]))continue;
-    for(const month of months.slice(0,3)){
+    if(componentList&&JSON.stringify(componentList)!==JSON.stringify(old.components[unit])&&JSON.stringify(componentList)!==JSON.stringify(initial.components[unit]))continue;
+    for(const month of historyMonths.slice(saved.fixtureVersion>=4?3:0)){
       const prefix=key(unit,month)+'|';
       const buckets=['applicability','targets','entries','compliance'];
       const edited=(s.audit??[]).some(e=>e.unit===unit&&e.month===month)||buckets.some(bucket=>
@@ -80,6 +81,6 @@ export function withInitialQuarter(saved){
       if(initial.closures[key(unit,month)])s.closures[key(unit,month)]=initial.closures[key(unit,month)];
     }
   }
-  s.fixtureVersion=4;
+  s.fixtureVersion=5;
   return s;
 }

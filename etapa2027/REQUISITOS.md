@@ -69,3 +69,7 @@ Janeiro a março têm uma carga fictícia completa para as cinco unidades. A atu
 A tela de entrada seleciona um cadastro de teste e guarda a sessão no navegador. Os três perfis são **Admin**, **Qualidade** e **Gestores**. Admin atribui perfil e escopo pela tela de permissões. Gestores com unidade vinculada veem essa unidade; sem vínculo, veem a rede. A demonstração de login e os controles de interface não substituem autenticação ou autorização em servidor e não devem receber senhas institucionais.
 
 Qualidade revisa metas somente em competências abertas, registra lançamentos e conformidade e pode encaminhar para conferência. O Admin fecha quando a avaliação está completa e reabre com justificativa. A produção pode ser revista a partir de uma competência, com nome, medida e fim de vigência; períodos fechados ficam protegidos. Resultados, histórico e ranking compartilham o cabeçalho da apresentação e o modo de projeção. O painel de pendências acompanha metas, lançamentos, conferência e conformidade.
+
+## Histórico e projeção
+
+A base de teste cobre janeiro a outubro de 2027. A atualização acrescenta meses sem substituir competências com dados ou configurações editadas. A linha de produção contratualizada expande os componentes vigentes e suas metas. O histórico diferencia cumprimento e ausência de base, destaca a competência selecionada e mostra a nota final no rodapé. O ranking apresenta primeiro a posição e a nota da competência selecionada, com notas inferiores a 70 em vermelho.

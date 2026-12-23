@@ -10,7 +10,7 @@ test('alteração mensal isolada e zero distinto de ausência',()=>{
   change(s,'CREFES','giro',m,m,'0,72');
   assert.equal(target(s,'CREFES',m,'giro'),.72);
   assert.equal(target(s,'CREFES','2027-02','giro'),.55);
-  assert.equal(target(s,'CREFES','2027-04','giro'),null);
+  assert.equal(target(s,'CREFES','2027-11','giro'),null);
   assert.equal(target(s,'HABF',m,'giro'),.6);
   setEntry(s,'CREFES',m,'giro',{value:'0'});
   assert.equal(evaluation(s,'CREFES',m,'giro').points,0);

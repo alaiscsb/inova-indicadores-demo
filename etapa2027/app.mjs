@@ -1,6 +1,6 @@
 import {months,axes,conformity} from './catalog.mjs?v=4';
 import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator} from './domain.mjs?v=4';
-import {demo,withInitialQuarter} from './demo.mjs?v=4';
+import {demo,withInitialQuarter} from './demo.mjs?v=5';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
 const $=id=>document.getElementById(id);
@@ -204,10 +204,14 @@ function monthlyStandings(competence){
     return {...row,position:row.ready?position:null};
   });
 }
+function scoreMark(value,suffix=''){
+  return value===null?'—':'<strong class="'+(value<70?'score-below':'score-value')+'">'+esc(fmt(value)+suffix)+'</strong>';
+}
 function ranking(){
   const scoped=unitScope(profile,getUnits(state));
   const permitted=new Set(scoped.map(([id])=>id));
   const annual=months.map(m=>monthlyStandings(m).filter(r=>permitted.has(r.id)));
+  const current=annual[months.indexOf(month)];
   const all=annual.flat();
   const report=rankPeriod==='all'?all:annual[months.indexOf(rankPeriod)];
   const summary=[
@@ -217,17 +221,19 @@ function ranking(){
     [report.filter(r=>!r.ready&&r.final!==null).length,'Avaliações parciais']
   ];
   const stats='<div class="rank-summary">'+summary.map(([value,label])=>'<div><span>'+esc(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div>';
-  const controls='<div class="rank-intro"><div><h2>Desempenho das unidades</h2><p class="muted">Posições por competência, com notas na escala de 100 pontos.</p></div><label>Recorte do ranking<select id="rank-period">'+option('all','Visão geral · jan–dez de 2027',rankPeriod)+periodOptions(rankPeriod)+'</select></label></div>';
+  const controls='<div class="rank-intro"><div><h2>Ranking mensal</h2></div><label>Recorte do ranking<select id="rank-period">'+option('all','Visão geral · jan–dez de 2027',rankPeriod)+periodOptions(rankPeriod)+'</select></label></div>';
   const unitLabel=(id,name)=>'<strong class="rank-unit-code">'+esc(id)+'</strong><span class="rank-unit-name">'+esc(name)+'</span>';
-  const cell=r=>r?.ready?'<span class="rank-cell ranked"><strong>'+r.position+'º</strong><small>'+esc(fmt(r.final))+' pts</small></span>'
-    :r?.final!==null&&r?.final!==undefined?'<span class="rank-cell partial"><strong>'+esc(fmt(r.final))+' pts</strong><small>Parcial</small></span>'
+  const cell=r=>r?.ready?'<span class="rank-cell ranked"><strong>'+r.position+'º</strong><small>'+scoreMark(r.final,' pts')+'</small></span>'
+    :r?.final!==null&&r?.final!==undefined?'<span class="rank-cell partial">'+scoreMark(r.final,' pts')+'<small>Parcial</small></span>'
     :'<span class="rank-missing" aria-label="Sem pontuação">—</span>';
-  const monthRows=()=>report.map(r=>row([r.ready?'<strong class="rank-place">'+r.position+'º</strong>':'—',unitLabel(r.id,r.name),fmt(r.base),r.base===null?'—':fmt(r.discount),fmt(r.final),chip(r.ready?'Classificada':r.base===null?'Sem pontuação':'Parcial')])).join('');
+  const monthRows=()=>report.map(r=>row([r.ready?'<strong class="rank-place">'+r.position+'º</strong>':'—',unitLabel(r.id,r.name),fmt(r.base),r.base===null?'—':fmt(r.discount),scoreMark(r.final),chip(r.ready?'Classificada':r.base===null?'Sem pontuação':'Parcial')])).join('');
   const matrix=()=>scoped.map(([id,name])=>'<tr><th scope="row">'+unitLabel(id,name)+'</th>'+annual.map(rows=>td(cell(rows.find(r=>r.id===id)))).join('')+'</tr>').join('');
   const content=rankPeriod==='all'
     ?table(['Unidade',...months.map(m=>period(m).split(' ')[0])],matrix())
-    :table(['Posição','Unidade','Nota antes do desconto','Desconto','Nota final','Situação'],monthRows());
-  return '<section class="card rank-card'+(rankPeriod==='all'?' rank-matrix':'')+'">'+controls+stats+content+
+    :table(['Posição','Unidade','Nota bruta','Desconto','Nota final','Situação'],monthRows());
+  const currentBoard='<section class="card ranking-current"><div class="toolbar"><h3><span aria-hidden="true">★</span> Posição atual</h3><label>Competência<select id="rank-current">'+periodOptions(month)+'</select></label></div>'+
+    '<div class="position-strip">'+current.map(r=>'<div class="position-card"><span class="position-place">'+(r.position===null?'—':r.position+'º')+'</span><div><strong>'+esc(r.id)+'</strong><small>'+esc(r.name)+'</small></div><span>'+scoreMark(r.final,' pts')+'</span></div>').join('')+'</div></section>';
+  return currentBoard+'<section class="card rank-card'+(rankPeriod==='all'?' rank-matrix':'')+'">'+controls+stats+content+
     '<p class="rank-note"><span><i class="rank-dot"></i> Classificada</span><span><i class="rank-dot partial"></i> Parcial, sem posição</span><span>— Sem pontuação</span></p></section>';
 }
 function adminView(){
@@ -260,16 +266,47 @@ function pendingView(){
       action(r.id+' · '+r.name,'pending-unit',r.id),r.configured?r.targets:'—',r.configured?r.entries:'—',r.configured?r.review:'—',r.conformity,chip(competenceState(state,r.id,month))
     ])).join(''))+'</section>';
 }
+let productionExpanded=false;
 function historyView(){
-  const periods=months.filter(m=>activeIndicators(state,unit,m).some(i=>evaluation(state,unit,m,i.id).result!==null));
+  const periods=months.filter(m=>m===month||activeIndicators(state,unit,m).some(i=>evaluation(state,unit,m,i.id).result!==null));
   const indicators=getIndicators(state).filter(i=>periods.some(m=>activeIndicators(state,unit,m).some(x=>x.id===i.id)));
-  if(!periods.length)return '<section class="card"><h3>Sem resultados no histórico desta unidade</h3></section>';
-  const rows=indicators.map(i=>'<tr><th scope="row">'+esc(i.name)+'</th>'+periods.map(m=>{
-    if(!activeIndicators(state,unit,m).some(x=>x.id===i.id))return td('—');
-    const e=evaluation(state,unit,m,i.id);
-    return td('<span class="history-cell '+(e.points===null?'':e.points>0?'ok':'bad')+'"><strong>'+fmt(e.result,i.measure)+'</strong><small>Meta '+fmt(e.goal,i.measure)+'</small><small>'+fmt(e.points)+' pts</small></span>');
-  }).join('')+'</tr>').join('');
-  return '<section class="card rank-card rank-matrix history-grid"><h3>Resultados e metas por competência</h3>'+table(['Indicador',...periods.map(period)],rows)+'</section>';
+  const components=(state.components[unit]??[]).filter(c=>periods.some(m=>activeComponents(state,unit,m).some(x=>x.id===c.id)));
+  if(!indicators.length)return '<section class="card"><h3>Sem indicadores no histórico desta unidade</h3></section>';
+  const monthCell=(m,html)=>'<td'+(m===month?' class="history-selected"':'')+'>'+html+'</td>';
+  const resultCell=(result,goal,points,measure,met)=>{
+    const status=met===null?'—':met?'Cumpriu':'Não cumpriu';
+    return '<span class="history-cell '+(met===null?'':met?'ok':'bad')+'"><strong>'+fmt(result,measure)+'</strong><small>Meta '+fmt(goal,measure)+'</small>'+
+      (points===null?'':'<small>'+fmt(points)+' pts</small>')+'<small class="history-status"><span aria-hidden="true">'+(met===null?'':met?'✓ ':'✕ ')+'</span>'+status+'</small></span>';
+  };
+  const componentRows=components.map(c=>{
+    const display=activeComponents(state,unit,month).find(i=>i.id===c.id)??c;
+    return '<tr class="production-component"><th scope="row"><span aria-hidden="true">↳</span> '+esc(display.name)+'</th>'+periods.map(m=>{
+      const active=activeIndicators(state,unit,m).some(i=>i.id==='producao');
+      const e=active?production(state,unit,m).components.find(x=>x.id===c.id):null;
+      return monthCell(m,e?resultCell(e.value,e.goal,null,e.measure,e.ratio===null?null:e.ratio>=100):'—');
+    }).join('')+'</tr>';
+  }).join('');
+  let rows='';
+  for(const i of indicators){
+    const isProduction=i.id==='producao';
+    const name=isProduction&&components.length
+      ?'<button class="history-expand" type="button" data-action="history-production" aria-expanded="'+productionExpanded+'" aria-controls="production-history"><span aria-hidden="true">'+(productionExpanded?'▾':'▸')+'</span> '+esc(i.name)+'</button>'
+      :'<span aria-hidden="true">'+['◈','✚','▦','◉'][i.axis]+'</span> '+esc(i.name);
+    rows+='<tbody><tr><th scope="row">'+name+'</th>'+periods.map(m=>{
+      if(!activeIndicators(state,unit,m).some(x=>x.id===i.id))return monthCell(m,'—');
+      const e=evaluation(state,unit,m,i.id);
+      return monthCell(m,resultCell(e.result,e.goal,e.points,i.measure,e.points===null?null:e.points>0));
+    }).join('')+'</tr></tbody>';
+    if(isProduction&&components.length)rows+='<tbody id="production-history"'+(productionExpanded?'':' hidden')+'>'+componentRows+'</tbody>';
+  }
+  const final=periods.map(m=>{
+    const t=totals(state,unit,m,conformity);
+    return monthCell(m,scoreMark(t.final)+(t.final!==null&&!t.ready?'<small>Parcial</small>':''));
+  }).join('');
+  return '<section class="card rank-card rank-matrix history-grid"><div class="toolbar"><h3><span aria-hidden="true">▤</span> Histórico mensal</h3><p class="muted"><span aria-hidden="true">↔</span> Deslize para ver os meses</p></div>'+
+    '<div class="tablewrap history-scroll" tabindex="0" aria-label="Histórico mensal"><table><thead><tr><th scope="col">Indicador</th>'+
+    periods.map(m=>'<th scope="col"'+(m===month?' class="history-selected" aria-current="date"':'')+'>'+esc(period(m).replace(' de ','/'))+'</th>').join('')+
+    '</tr></thead>'+rows+'<tfoot><tr><th scope="row"><span aria-hidden="true">★</span> Nota final</th>'+final+'</tr></tfoot></table></div></section>';
 }
 function productionSetup(){
   const list=state.components[unit]??[];
@@ -343,6 +380,12 @@ function render(){
     {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:()=>reportView(false),history:historyView,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
   if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
+  if($('rank-current'))$('rank-current').onchange=e=>{month=e.target.value;render();};
+  if(view==='history'){
+    const scroll=$('content').querySelector('.history-scroll');
+    const selected=scroll?.querySelector('thead .history-selected');
+    if(selected&&selected.offsetLeft+selected.offsetWidth>scroll.clientWidth){scroll.scrollLeft=selected.offsetLeft+selected.offsetWidth-scroll.clientWidth+20;}
+  }
   if($('rank-period'))$('rank-period').onchange=e=>{rankPeriod=e.target.value;render();};
   const pick=$('config-item');
   if(pick)pick.onchange=()=>{configId=pick.value;render();};
@@ -412,6 +455,12 @@ document.addEventListener('click',e=>{
     if(!profile)return;
     if(op==='logout'){sessionStorage.removeItem('inova2027-session');profile=null;projection=false;document.body.classList.remove('projection');render();return;}
     if(op==='project'){projection=!projection;render();return;}
+    if(op==='history-production'){
+      productionExpanded=!productionExpanded;
+      $('production-history').hidden=!productionExpanded;
+      b.setAttribute('aria-expanded',String(productionExpanded));
+      b.firstElementChild.textContent=productionExpanded?'▾':'▸';
+    }
     if(op==='score-detail')scoreExplanation(id);
     if(op==='pending-unit'&&viewAllowed('launch')){unit=id;view='launch';render();}
     if(op==='dash-all'||op==='dash-production'){dashMode=op==='dash-all'?'all':'production';dashId='';render();}
