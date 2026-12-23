@@ -61,3 +61,11 @@ A troca de perfil é uma simulação. O GitHub Pages não autentica pessoas nem 
 ## Apresentação institucional
 
 O ranking integra a apresentação e abre na matriz anual com as unidades permitidas pelo perfil e as 12 competências. Cada competência tem sua própria classificação. O recorte mensal detalha nota, desconto e situação. O filtro da unidade e a competência do lançamento não alteram essa visão. Notas parciais ficam visíveis sem posição. Nenhuma média anual é usada para classificar as unidades nesta etapa.
+
+## Etapa 4 · apresentação e permissões
+
+Janeiro a março têm uma carga fictícia completa para as cinco unidades. A atualização só substitui competências iniciais sem alterações locais, comparadas à versão anterior, e não altera as demais competências. Janeiro e fevereiro estão fechados no cenário inicial. Março está aberto para validar alterações. Notas, conformidade, posições e dados de produção publicados são exclusivamente de teste.
+
+A tela de entrada seleciona um cadastro de teste e guarda a sessão no navegador. Os três perfis são **Admin**, **Qualidade** e **Gestores**. Admin atribui perfil e escopo pela tela de permissões. Gestores com unidade vinculada veem essa unidade; sem vínculo, veem a rede. A demonstração de login e os controles de interface não substituem autenticação ou autorização em servidor e não devem receber senhas institucionais.
+
+Qualidade revisa metas somente em competências abertas, registra lançamentos e conformidade e pode encaminhar para conferência. O Admin fecha quando a avaliação está completa e reabre com justificativa. A produção pode ser revista a partir de uma competência, com nome, medida e fim de vigência; períodos fechados ficam protegidos. Resultados, histórico e ranking compartilham o cabeçalho da apresentação e o modo de projeção. O painel de pendências acompanha metas, lançamentos, conferência e conformidade.

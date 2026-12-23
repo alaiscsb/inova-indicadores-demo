@@ -1,27 +1,24 @@
 <!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>iNOVA | Sistema de Indicadores 2027</title>
-<link rel="stylesheet" href="etapa2027/style.css?v=3">
-</head>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>iNOVA | Sistema de Indicadores 2027</title><link rel="stylesheet" href="etapa2027/style.css?v=4"></head>
 <body>
+<section id="login" class="login-screen">
+<form data-form="login" class="login-card">
+<img src="assets/logo-inova-cor.webp" alt="Fundação iNOVA Capixaba">
+<h1>Sistema de Indicadores</h1><p class="muted">Gestão e avaliação institucional · 2027</p>
+<label>Acesso<select name="account" id="login-account" required></select></label>
+<button class="primary">Entrar</button><p id="login-status" role="status"></p>
+</form></section>
+<div id="application" hidden>
 <header>
 <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Mostrar ou ocultar menu" aria-controls="sidebar" aria-expanded="true">☰</button>
 <img src="assets/logo-inova-branco.webp" alt="Fundação iNOVA Capixaba">
 <div><h2>Sistema de Indicadores</h2><small>Gestão e avaliação institucional · 2027</small></div>
-<div class="filters">
-<label class="context-filter">Unidade<select id="unit"></select></label>
-<label class="context-filter">Competência<select id="month"></select></label>
-<label>Visualização<select id="view"></select></label>
-</div>
+<div class="session-actions"><span id="session-role"></span><button type="button" data-action="logout">Sair</button></div>
 </header>
-<div class="layout" id="layout"><aside id="sidebar"><div class="sidebar-brand"><span>iNOVA</span><strong>Indicadores 2027</strong></div><nav id="nav" aria-label="Módulos"></nav><label class="sidebar-profile">Perfil para teste<select id="profile"></select></label></aside><main>
-<div id="feedback" role="status"></div>
-<div id="content"></div>
-<footer>iNOVA · Ambiente de validação 2027. Registros salvos neste navegador. <a href="inova2027-anterior.html">Versão anterior de 2027</a> · <a href="./">Painel histórico</a></footer>
-</main></div>
+<div class="layout" id="layout"><aside id="sidebar"><div class="sidebar-brand"><span>iNOVA</span><strong>Indicadores 2027</strong></div><nav id="nav" aria-label="Módulos"></nav></aside>
+<main><div id="feedback" role="status"></div><div id="content"></div></main></div>
+</div>
 <dialog id="detail"></dialog>
-<script type="module" src="etapa2027/app.mjs?v=3"></script>
-</body>
-</html>
+<script type="module" src="etapa2027/app.mjs?v=4"></script>
+</body></html>

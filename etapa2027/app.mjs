@@ -1,7 +1,7 @@
-import {months,axes,conformity} from './catalog.mjs?v=2';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,getUnits,getIndicators,addUnit,addIndicator} from './domain.mjs?v=2';
-import {demo} from './demo.mjs?v=2';
-import {accounts,roles,allowed,unitScope} from './access.mjs';
+import {months,axes,conformity} from './catalog.mjs?v=4';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator} from './domain.mjs?v=4';
+import {demo,withInitialQuarter} from './demo.mjs?v=4';
+import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -12,14 +12,16 @@ const fmt=(value,unit='')=>typeof value==='number'
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
-const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Visão para reunião'],['dashboard','Dashboard'],['ranking','Ranking'],['admin','Administração']];
+const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Resultados da unidade'],['history','Histórico de indicadores'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-etapa1';
 const feedback=$('feedback');
 let state, storageWarning='';
-try {state=JSON.parse(localStorage.getItem(storageKey))??demo();}
+try {const saved=JSON.parse(localStorage.getItem(storageKey));state=saved?withInitialQuarter(saved):demo();}
 catch {state=demo();storageWarning='Não foi possível recuperar os dados locais. O exemplo foi aberto em memória.';}
-let unit='CREFES',month='2027-11',view=globalThis.location?.hash==='#ranking'?'ranking':'launch',configId='giro',dashId='',rankPeriod='all',profile=accounts(state)[0];
+let unit='CREFES',month='2027-03',view=globalThis.location?.hash==='#ranking'?'ranking':'meeting',configId='giro',dashId='',rankPeriod='all',profile=null,projection=false,componentEdit='',editingAccount='',dashMode='all';
+try {profile=accounts(state).find(a=>a.id===sessionStorage.getItem('inova2027-session'))??null;} catch {}
+
 const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta'].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
 const td=value=>'<td>'+value+'</td>';
 function table(headers,rows){
@@ -27,7 +29,7 @@ function table(headers,rows){
 }
 const row=cells=>'<tr>'+cells.map(td).join('')+'</tr>';
 const columns=(groups,fn)=>groups.map(([label,items,axis])=>'<tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="6" scope="rowgroup">'+esc(label)+'</th></tr>'+items.map(fn).join('')).join('');
-const refs=()=>[...getIndicators(state),...(state.components[unit]??[])];
+const refs=()=>[...getIndicators(state),...(state.components[unit]??[]).map(c=>({...c,...state.componentVersions?.[key(unit,month,c.id)]}))];
 const itemName=id=>refs().find(x=>x.id===id)?.name??id;
 function groups(){
   const active=activeIndicators(state,unit,month);
@@ -62,13 +64,7 @@ function configureView(){
       <button class="primary">Salvar configuração</button>
     </form><p class="muted">Use o mesmo mês nos dois campos para revisar apenas uma competência. Campo de meta vazio deixa a meta pendente no intervalo.</p>
     <div class="monthgrid">${months.map(m=>`<div class="month ${m===month?'selected':''}">${period(m)}<b>${fmt(target(state,unit,m,item.id),item.measure)}</b><small>${(isComponent?activeComponents(state,unit,m):activeIndicators(state,unit,m)).some(x=>x.id===item.id)?'Aplicável':'Fora da configuração'}</small></div>`).join('')}</div></details>
-    <section class="card"><h3>Componentes de produção da unidade</h3>
-    <form class="form-grid" data-form="component"><label>Nome do componente${input('name','','Nome do componente','required maxlength="100"')}</label>
-    <label>Unidade de medida${input('measure','','Unidade de medida','required maxlength="45"')}</label>
-    <label>Vigência inicial<select name="from">${periodOptions(month)}</select></label>
-    <label>Vigência final<select name="to">${periodOptions(months.at(-1))}</select></label><button class="primary">Cadastrar componente</button></form>
-    ${state.components[unit]?.length?'<ul>'+state.components[unit].map(c=>'<li>'+esc(c.name)+' · '+esc(c.measure)+' · '+period(c.from)+' a '+period(c.to)+'</li>').join('')+'</ul>':'<p class="muted">Nenhum componente cadastrado para esta unidade.</p>'}
-    </section>`+auditView();
+    <section class="card"><div class="toolbar"><h3>Produção contratualizada</h3>${action('Configurar produção','view','production')}</div></section>`+auditView();
 }
 function auditView(){
   const events=state.audit.filter(item=>item.unit===unit&&item.month===month);
@@ -110,19 +106,22 @@ function launchView(){
 }
 function scoreCard(){
   const t=totals(state,unit,month,conformity);
-  const metric=(label,value,detail='')=>'<div class="metric"><label>'+esc(label)+'</label><b>'+esc(value)+'</b><small class="muted">'+esc(detail)+'</small></div>';
-  return '<div class="grid">'+metric('Antes da conformidade',fmt(t.base)+' / 100')+metric('Desconto de conformidade',t.base===null?'—':'−'+t.discount)+metric(t.ready?'Nota simulada':'Nota simulada parcial',fmt(t.final)+' / 100',t.pending+' indicador(es) ativo(s) sem pontuação')+'</div>'+
-    '<div class="grid subhead">'+axes.map(([label,max],i)=>metric(label,(t.scored?fmt(t.scores[i]):'—')+' / '+max)).join('')+'</div>';
+  const metric=(label,value,icon,style='',axis=null)=>'<div class="metric '+style+'"><label><span aria-hidden="true">'+icon+'</span> '+esc(label)+'</label>'+
+    (axis===null?'<b>'+esc(value)+'</b>':'<button type="button" data-action="score-detail" data-id="'+axis+'"><b>'+esc(value)+'</b></button>')+'</div>';
+  return '<div class="score-strip">'+metric('Nota bruta',fmt(t.base)+' / 100','▤')+metric('Conformidade',t.base===null?'—':String(t.discount?-t.discount:0),'✓')+
+    metric(t.ready?'Nota final':'Nota parcial',fmt(t.final)+' / 100','★','score-primary','')+
+    axes.map(([label,max],i)=>metric(label,(t.scored?fmt(t.scores[i]):'—')+' / '+max,['◈','✚','▦','◉'][i],'score-axis axis-'+i,i)).join('')+'</div>';
 }
 function reportView(edit){
+  const editable=edit&&competenceState(state,unit,month)!=='Fechada';
   const rows=columns(groups(),item=>{
     const score=evaluation(state,unit,month,item.id),e=entry(state,unit,month,item.id);
     return row([action(item.name,'detail',item.id),esc(fmt(score.goal,item.measure)),esc(fmt(score.result,item.measure)),
-      esc(fmt(score.points)+' / '+item.weight),esc(e.evidence||'Sem evidência'),chip(e.state)+(edit&&allowed(profile,'review')?' '+action('Aprovar','approve',item.id)+' '+action('Devolver','return',item.id):'')+(e.reason?'<div class="muted">'+esc(e.reason)+'</div>':'')]);
+      esc(fmt(score.points)+' / '+item.weight),esc(e.evidence||'Sem evidência'),chip(e.state)+(editable&&allowed(profile,'review')?' '+action('Aprovar','approve',item.id)+' '+action('Devolver','return',item.id):'')+(e.reason?'<div class="muted">'+esc(e.reason)+'</div>':'')]);
   });
   return scoreCard()+'<section class="card"><h3>'+(edit?'Conferência dos indicadores':'Composição da nota')+'</h3>'+
-    (rows?table(['Indicador','Meta','Resultado','Pontos / peso simulado','Evidência','Conferência'],rows):'<p>Sem indicadores configurados para a competência.</p>')+
-    '</section>'+complianceView(edit&&allowed(profile,'compliance'))+(allowed(profile,'config')?auditView():'');
+    (rows?table(['Indicador','Meta','Resultado','Pontos / peso','Evidência','Conferência'],rows):'<p>Sem indicadores configurados para a competência.</p>')+
+    '</section>'+complianceView(editable&&allowed(profile,'compliance'))+(allowed(profile,'config')?auditView():'');
 }
 function detail(id){
   const item=getIndicators(state).find(x=>x.id===id);
@@ -130,12 +129,12 @@ function detail(id){
   let content='<h2>'+esc(item.name)+'</h2><p>'+esc(unit+' · '+period(month))+'</p>';
   if(id==='producao'){
     const {components}=production(state,unit,month);
-    content+=table(['Componente','Meta','Realizado','Cumprimento','Contribuição simulada'],components.map(c=>row([
+    content+=table(['Componente','Meta','Realizado','Cumprimento','Contribuição'],components.map(c=>row([
       esc(c.name),fmt(c.goal),fmt(c.value),fmt(c.ratio,'%'),c.ratio===null?'—':fmt(Math.min(100,c.ratio)/components.length)+' p.p.'
     ])).join(''));
   }
   const series=months.map(m=>activeIndicators(state,unit,m).some(x=>x.id===id)?evaluation(state,unit,m,id):null);
-  content+='<h3 class="subhead">Histórico de pontuação simulada</h3><ol class="trend">'+series.map((point,i)=>{
+  content+='<h3 class="subhead">Histórico de pontuação</h3><ol class="trend">'+series.map((point,i)=>{
     const value=point?.points;
     const label=period(months[i])+' · '+fmt(value)+' pts · Meta '+fmt(point?.goal,item.measure);
     return '<li class="'+(months[i]===month?'active ':'')+(value==null?'':value?'met':'missed')+'" title="'+esc(label)+'"><div class="trend-slot">'+(value==null?'':'<i style="height:'+Math.max(3,Math.round(value/item.weight*100))+'%"></i>')+'</div>'+esc(period(months[i]).split(' ')[0])+'</li>';
@@ -176,9 +175,10 @@ function copyTargets(){
   message(count?count+' meta(s) copiadas para a grade. Revise e salve o mês selecionado.':'O mês anterior não tem metas aplicáveis para copiar.');
 }
 function dashboard(){
-  const items=refs().filter(i=>months.some(m=>(i.id.startsWith('prod-')?activeComponents(state,unit,m):activeIndicators(state,unit,m)).some(x=>x.id===i.id)));
+  const switcher='<div class="presentation-switch">'+action('Indicadores','dash-all')+action('Produção contratualizada','dash-production')+'</div>';
+  const items=refs().filter(i=>(dashMode==='production'?i.id.startsWith('prod-'):!i.id.startsWith('prod-'))&&months.some(m=>(i.id.startsWith('prod-')?activeComponents(state,unit,m):activeIndicators(state,unit,m)).some(x=>x.id===i.id)));
   const item=items.find(i=>i.id===dashId)??items[0];
-  if(!item)return '<section class="card"><h3>Sem indicadores configurados para a unidade</h3></section>';
+  if(!item)return switcher+'<section class="card"><h3>Sem indicadores configurados para a unidade</h3></section>';
   const series=months.map(m=>{
     if(!item.id.startsWith('prod-'))return activeIndicators(state,unit,m).some(x=>x.id===item.id)?evaluation(state,unit,m,item.id):{};
     if(!activeComponents(state,unit,m).some(x=>x.id===item.id))return {};
@@ -191,9 +191,9 @@ function dashboard(){
       '<i class="'+name+'" style="--pos:'+((Math.min(0,v)-lo)/range*100)+'%;--size:'+(Math.abs(v)/range*100)+'%"></i>').join('');
     return '<li title="'+esc(period(months[i])+' · Realizado '+fmt(x.result,item.measure)+' · Meta '+fmt(x.goal,item.measure))+'"><span class="dash-bar">'+bars+'</span><small>'+esc(period(months[i]).split(' ')[0])+'</small></li>';
   }).join('');
-  return '<section class="card"><div class="toolbar"><h3>Evolução mensal dos indicadores</h3><label>Indicador<select id="dashboard-indicator">'+items.map(i=>option(i.id,i.name,item.id)).join('')+'</select></label></div>'+
+  return switcher+'<section class="card"><div class="toolbar"><h3>Evolução mensal dos indicadores</h3><label>Indicador<select id="dashboard-indicator">'+items.map(i=>option(i.id,i.name,item.id)).join('')+'</select></label></div>'+
     '<p class="muted">■ Realizado <span class="dash-meta-label">■ Meta</span></p><div class="tablewrap"><ol class="dash-chart">'+plot+'</ol></div>'+
-    table(['Competência','Meta vigente','Realizado','Pontos simulados'],series.map((x,i)=>row([esc(period(months[i])),fmt(x.goal,item.measure),fmt(x.result,item.measure),fmt(x.points)])).join(''))+'</section>';
+    table(['Competência','Meta vigente','Realizado','Pontuação'],series.map((x,i)=>row([esc(period(months[i])),fmt(x.goal,item.measure),fmt(x.result,item.measure),fmt(x.points)])).join(''))+'</section>';
 }
 function monthlyStandings(competence){
   const rows=getUnits(state).map(([id,name])=>({id,name,...totals(state,id,competence,conformity)}))
@@ -226,36 +226,99 @@ function ranking(){
   const matrix=()=>scoped.map(([id,name])=>'<tr><th scope="row">'+unitLabel(id,name)+'</th>'+annual.map(rows=>td(cell(rows.find(r=>r.id===id)))).join('')+'</tr>').join('');
   const content=rankPeriod==='all'
     ?table(['Unidade',...months.map(m=>period(m).split(' ')[0])],matrix())
-    :table(['Posição','Unidade','Nota antes do desconto','Desconto','Nota simulada','Situação'],monthRows());
+    :table(['Posição','Unidade','Nota antes do desconto','Desconto','Nota final','Situação'],monthRows());
   return '<section class="card rank-card'+(rankPeriod==='all'?' rank-matrix':'')+'">'+controls+stats+content+
     '<p class="rank-note"><span><i class="rank-dot"></i> Classificada</span><span><i class="rank-dot partial"></i> Parcial, sem posição</span><span>— Sem pontuação</span></p></section>';
 }
 function adminView(){
-  return '<section class="card"><h3>Usuários e permissões locais</h3><p class="muted">Perfis demonstrativos para validar a experiência. O login institucional será integrado ao Portal de Soluções.</p>'+
-    table(['Nome','Perfil','Escopo'],accounts(state).map(p=>row([esc(p.name),esc(roles[p.role].label),esc(p.unit||'Todas as unidades')])).join(''))+
-    '<form class="form-grid subhead" data-form="account"><label>Nome'+input('name','','Nome do usuário','required maxlength="100"')+'</label><label>Perfil<select name="role">'+Object.entries(roles).map(([id,r])=>option(id,r.label,'unidade')).join('')+'</select></label><label>Unidade para gestão local<select name="unit">'+getUnits(state).map(([id,name])=>option(id,name,unit)).join('')+'</select></label><button class="primary">Cadastrar usuário</button></form></section>'+
+  const existing=accounts(state).find(a=>a.id===editingAccount&&a.id!=='admin');
+  return '<section class="card"><h3>Usuários e permissões</h3>'+
+    table(['Usuário','Perfil','Escopo','Ações'],accounts(state).map(p=>row([esc(p.name),esc(roles[p.role].label),esc(p.unit||'Todas as unidades'),p.id==='admin'?'—':action('Editar permissões','edit-account',p.id)])).join(''))+
+    '<h3 class="subhead">'+(existing?'Editar permissões':'Novo usuário')+'</h3><form class="form-grid" data-form="account"><input type="hidden" name="id" value="'+esc(existing?.id??'')+'">'+
+    '<label>Nome'+input('name',existing?.name,'Nome do usuário','required maxlength="100"')+'</label><label>Perfil<select name="role">'+Object.entries(roles).map(([id,r])=>option(id,r.label,existing?.role??'gestores')).join('')+'</select></label>'+
+    '<label>Escopo para Gestores<select name="unit">'+option('','Todas as unidades',existing?.unit??'')+getUnits(state).map(([id,name])=>option(id,name,existing?.unit)).join('')+'</select></label><button class="primary">Salvar permissões</button>'+
+    (existing?action('Cancelar','cancel-account'):'')+'</form></section>'+
     '<section class="card"><h3>Nova unidade avaliada</h3><form class="form-grid" data-form="add-unit"><label>Sigla'+input('code','','Sigla','required maxlength="15"')+'</label><label>Nome'+input('name','','Nome da unidade','required maxlength="120"')+'</label><button class="primary">Cadastrar unidade</button></form></section>'+
     '<section class="card"><h3>Novo indicador institucional</h3><form class="form-grid" data-form="add-indicator"><label>Nome'+input('name','','Nome do indicador','required maxlength="120"')+'</label><label>Medida'+input('measure','','Unidade de medida','required maxlength="30"')+'</label><label>Eixo<select name="axis">'+axes.map(([label],i)=>option(String(i),label,'0')).join('')+'</select></label><label>Peso simulado'+numericInput('weight',null,'Peso simulado')+'</label><label>Critério<select name="direction"><option value="ge">Maior ou igual</option><option value="le">Menor ou igual</option></select></label><button class="primary">Cadastrar indicador</button></form></section>';
 }
 
+function contextControls(scoped){
+  return '<div class="context-controls"><label>Unidade<select id="unit">'+scoped.map(([id,name])=>option(id,id+' · '+name,unit)).join('')+'</select></label>'+
+    '<label>Competência<select id="month">'+periodOptions(month)+'</select></label>'+chip(competenceState(state,unit,month))+'</div>';
+}
+function pendingView(){
+  const data=unitScope(profile,getUnits(state)).map(([id,name])=>{
+    const items=activeIndicators(state,id,month);
+    return {id,name,targets:items.filter(i=>target(state,id,month,i.id)===null).length,
+      entries:items.filter(i=>evaluation(state,id,month,i.id).result===null).length,
+      review:items.filter(i=>entry(state,id,month,i.id).state!=='Aprovado').length,
+      conformity:conformity.filter(i=>{const c=state.compliance[key(id,month,i)];return !c?.evidence||!['Cumpriu','Não cumpriu'].includes(c.status);}).length,
+      configured:items.length};
+  });
+  return '<section class="card"><h3>Pendências por unidade</h3>'+
+    table(['Unidade','Sem meta','Sem lançamento','Para conferir','Conformidade','Competência'],data.map(r=>row([
+      action(r.id+' · '+r.name,'pending-unit',r.id),r.configured?r.targets:'—',r.configured?r.entries:'—',r.configured?r.review:'—',r.conformity,chip(competenceState(state,r.id,month))
+    ])).join(''))+'</section>';
+}
+function historyView(){
+  const periods=months.filter(m=>activeIndicators(state,unit,m).some(i=>evaluation(state,unit,m,i.id).result!==null));
+  const indicators=getIndicators(state).filter(i=>periods.some(m=>activeIndicators(state,unit,m).some(x=>x.id===i.id)));
+  if(!periods.length)return '<section class="card"><h3>Sem resultados no histórico desta unidade</h3></section>';
+  const rows=indicators.map(i=>'<tr><th scope="row">'+esc(i.name)+'</th>'+periods.map(m=>{
+    if(!activeIndicators(state,unit,m).some(x=>x.id===i.id))return td('—');
+    const e=evaluation(state,unit,m,i.id);
+    return td('<span class="history-cell '+(e.points===null?'':e.points>0?'ok':'bad')+'"><strong>'+fmt(e.result,i.measure)+'</strong><small>Meta '+fmt(e.goal,i.measure)+'</small><small>'+fmt(e.points)+' pts</small></span>');
+  }).join('')+'</tr>').join('');
+  return '<section class="card rank-card rank-matrix history-grid"><h3>Resultados e metas por competência</h3>'+table(['Indicador',...periods.map(period)],rows)+'</section>';
+}
+function productionSetup(){
+  const list=state.components[unit]??[];
+  const changing=list.find(c=>c.id===componentEdit);
+  const active=changing&&(state.componentVersions?.[key(unit,month,changing.id)]??changing);
+  return '<section class="card" id="production-setup"><div class="toolbar"><h3>Produção contratualizada · '+esc(unit)+'</h3></div>'+
+    (list.length?table(['Componente','Medida','Vigência original','Ações'],list.map(i=>{
+      const rowItem=state.componentVersions?.[key(unit,month,i.id)]??i;
+      return row([esc(rowItem.name),esc(rowItem.measure),period(i.from)+' – '+period(i.to),action('Revisar vigência','edit-component',i.id)]);
+    }).join('')):'<p class="muted">Nenhum componente cadastrado.</p>')+
+    '<h3 class="subhead">'+(changing?'Revisar componente a partir de uma competência':'Novo componente')+'</h3>'+
+    '<form class="form-grid" data-form="'+(changing?'revise-component':'component')+'" data-id="'+esc(changing?.id??'')+'">'+
+    '<label>Nome'+input('name',active?.name,'Nome do componente','required maxlength="100"')+'</label>'+
+    '<label>Unidade de medida'+input('measure',active?.measure,'Unidade de medida','required maxlength="45"')+'</label>'+
+    '<label>'+ (changing?'Aplicar a partir de':'Início da vigência') +'<select name="from">'+periodOptions(changing&&month<changing.from?changing.from:month)+'</select></label>'+
+    '<label>Fim da vigência<select name="to">'+periodOptions(changing?.to??months.at(-1))+'</select></label>'+
+    (changing?'<label>Justificativa'+input('reason','','Justificativa','required maxlength="200"')+'</label>':'')+
+    '<button class="primary">'+(changing?'Salvar revisão':'Cadastrar componente')+'</button>'+
+    (changing?action('Cancelar','cancel-component'):'')+'</form></section>';
+}
+function scoreExplanation(axis){
+  const t=totals(state,unit,month,conformity);
+  const scoped=activeIndicators(state,unit,month).filter(i=>axis===''||i.axis===Number(axis));
+  $('detail').innerHTML='<button type="button" class="right" data-action="close">Fechar</button><h2>'+esc(axis===''?'Composição da nota':axes[Number(axis)]?.[0])+'</h2>'+
+    table(['Indicador','Meta','Realizado','Pontos'],scoped.map(i=>{const e=evaluation(state,unit,month,i.id);return row([esc(i.name),fmt(e.goal,i.measure),fmt(e.result,i.measure),fmt(e.points)]);}).join(''))+
+    (axis===''?'<p>Nota bruta '+fmt(t.base)+' · Desconto '+fmt(t.discount)+' · Nota final '+fmt(t.final)+'</p>'+complianceView(false):'');
+  $('detail').showModal();
+}
 function viewAllowed(id){
-  return ['meeting','dashboard','ranking'].includes(id)||
+  return ['meeting','history','dashboard','ranking'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
     (id==='review'?allowed(profile,'review')||allowed(profile,'compliance'):allowed(profile,id));
 }
 function render(){
+  $('login').hidden=Boolean(profile);
+  $('application').hidden=!profile;
+  $('login-account').innerHTML=accounts(state).map(p=>option(p.id,p.name,'admin')).join('');
+  if(!profile)return;
+  profile=accounts(state).find(a=>a.id===profile.id)??profile;
+  $('session-role').textContent=roles[profile.role].label;
   const scoped=unitScope(profile,getUnits(state));
   if(!scoped.some(([id])=>id===unit))unit=scoped[0]?.[0]??'';
   const visible=views.filter(([id])=>viewAllowed(id));
   if(!viewAllowed(view))view='meeting';
-  $('profile').innerHTML=accounts(state).map(p=>option(p.id,p.name+' · '+roles[p.role].label,profile.id)).join('');
-  $('unit').innerHTML=scoped.map(([id,name])=>option(id,id+' · '+name,unit)).join('');
-  $('month').innerHTML=periodOptions(month);
-  $('view').innerHTML=visible.map(([id,name])=>option(id,name,view)).join('');
   $('layout').classList.toggle('is-ranking',view==='ranking');
   document.body.classList.toggle('is-ranking',view==='ranking');
+  document.body.classList.toggle('projection',projection);
   const modules=[
-    ['Operação',[['launch','▤'],['config','⊞'],['review','✓']]],
-    ['Apresentação',[['meeting','◫'],['dashboard','▥'],['ranking','≡']]],
+    ['Operação',[['launch','▤'],['config','⊞'],['review','✓'],['pending','◷'],['production','▦']]],
+    ['Apresentação',[['meeting','◫'],['history','▤'],['dashboard','▥'],['ranking','≡']]],
     ['Sistema',[['admin','⚙']]]
   ];
   const nameById=new Map(visible);
@@ -263,20 +326,28 @@ function render(){
     const links=items.filter(([id])=>nameById.has(id)).map(([id,icon])=>'<button type="button" data-action="view" data-id="'+id+'" class="'+(id===view?'active':'')+'"'+(id===view?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+esc(nameById.get(id))+'</button>').join('');
     return links?'<div class="nav-group"><p>'+group+'</p>'+links+'</div>':'';
   }).join('');
-  const presentation=['meeting','ranking'].includes(view);
+  const presentation=['meeting','history','ranking'].includes(view);
   const presentationTabs=presentation?'<div class="presentation-switch" aria-label="Apresentação">'+
-    [['meeting','Visão para reunião'],['ranking','Ranking institucional']].map(([id,label])=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+label+'</button>').join('')+'</div>':'';
-  $('content').innerHTML=presentationTabs+'<div class="page-heading"><div><h1>'+esc(view==='ranking'?'Ranking institucional':views.find(([id])=>id===view)[1])+'</h1><p class="muted">'+esc(view==='ranking'?(profile.role==='unidade'?unit+' · 2027':'Visão da rede · 2027'):unit+' · '+period(month))+'</p></div></div>'+
-    '<aside class="notice"><strong>Ambiente de validação · dados de exemplo em CREFES e HABF</strong><details><summary>Critérios de cálculo pendentes de homologação</summary><p>Pesos por indicador, operadores, produção pela média simples limitada a 100% por componente e desconto único de 10 pontos são critérios simulados. Indicadores sem dados ou não aplicáveis ficam sem pontuação e sem redistribuição. Os resultados são locais ao navegador.</p></details></aside>'+
-    ({launch:launchView,config:configureView,review:()=>reportView(true),meeting:()=>reportView(false),dashboard,ranking,admin:adminView}[view]());
+    [['meeting','Resultados da unidade'],['history','Histórico'],['ranking','Ranking']].map(([id,label])=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+label+'</button>').join('')+
+    action(projection?'Sair da projeção':'Projetar','project')+'</div>':'';
+  const status=competenceState(state,unit,month);
+  const statusControls=view==='review'?'<div class="controls competence-controls">'+
+    (allowed(profile,'conference')&&status==='Aberta'?action('Enviar para conferência','competence','Em conferência'):'')+
+    (allowed(profile,'close')?(status==='Fechada'?action('Reabrir competência','competence','Aberta'):action('Fechar competência','competence','Fechada')):'')+'</div>':'';
+  const showScope=!['ranking','admin'].includes(view);
+  const blocked=status==='Fechada'&&['launch','config','production'].includes(view)||
+    status!=='Aberta'&&profile.role==='qualidade'&&['config','production'].includes(view);
+  $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(view==='ranking'?'Ranking institucional':views.find(([id])=>id===view)[1])+'</h1>'+
+    (showScope?contextControls(scoped):'')+'</div>'+statusControls+
+    (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','meeting')+'</section>':
+    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:()=>reportView(false),history:historyView,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
+  if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
+  if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
   if($('rank-period'))$('rank-period').onchange=e=>{rankPeriod=e.target.value;render();};
   const pick=$('config-item');
   if(pick)pick.onchange=()=>{configId=pick.value;render();};
   if($('dashboard-indicator'))$('dashboard-indicator').onchange=e=>{dashId=e.target.value;render();};
 }
-for(const [id,set] of [['unit',v=>{unit=v;configId='giro';}],['month',v=>{month=v;}],['view',v=>{view=v;}]])
-  $(id).onchange=e=>{set(e.target.value);message('');render();};
-$('profile').onchange=e=>{profile=accounts(state).find(p=>p.id===e.target.value)??accounts(state)[0];message('');render();};
 $('menu-toggle').onclick=()=>{
   const closed=$('sidebar').hidden=!$('sidebar').hidden;
   $('layout').classList.toggle('sidebar-closed',closed);
@@ -289,8 +360,22 @@ document.addEventListener('submit',e=>{
   const data=Object.fromEntries(new FormData(form));
   const id=form.dataset.id;
   try{
-    const permission=({config:'config','meta-grid':'config',component:'config',launch:'launch',compliance:'compliance',account:'admin','add-unit':'admin','add-indicator':'admin'})[kind];
+    if(kind==='login'){
+      profile=accounts(state).find(p=>p.id===data.account)??null;
+      if(!profile)throw Error('Selecione um acesso.');
+      sessionStorage.setItem('inova2027-session',profile.id);render();return;
+    }
+    if(!profile)throw Error('Entre para continuar.');
+    const permission=({ 'revise-component':'config',config:'config','meta-grid':'config',component:'config',launch:'launch',compliance:'compliance',account:'admin','add-unit':'admin','add-indicator':'admin'})[kind];
     if(!permission||!allowed(profile,permission))throw Error('Perfil sem permissão para esta ação.');
+    if(profile.role==='qualidade'&&permission==='config'){
+      const from=data.from??month,to=data.to??month;
+      if(months.some(m=>m>=from&&m<=to&&competenceState(state,unit,m)!=='Aberta'))throw Error('Qualidade altera metas somente em competências abertas.');
+    }
+    if(kind==='revise-component'){
+      commit(s=>reviseComponent(s,unit,id,data),'Componente atualizado.');
+      componentEdit='';render();
+    }
     if(kind==='meta-grid')commit(s=>{
       for(const item of refs()){
         if(!Object.hasOwn(data,'goal-'+item.id))continue;
@@ -302,11 +387,13 @@ document.addEventListener('submit',e=>{
     if(kind==='add-unit')commit(s=>addUnit(s,data.code,data.name),'Unidade cadastrada.');
     if(kind==='add-indicator')commit(s=>addIndicator(s,data),'Indicador cadastrado. Configure a aplicabilidade nas unidades.');
     if(kind==='account')commit(s=>{
-      const name=data.name.trim();
-      if(!name||!Object.hasOwn(roles,data.role)||accounts(s).some(p=>p.name.toLowerCase()===name.toLowerCase()))throw Error('Informe um nome inédito e um perfil válido.');
-      if(data.role==='unidade'&&!getUnits(s).some(([id])=>id===data.unit))throw Error('Selecione uma unidade válida.');
-      (s.accounts??=[]).push({id:globalThis.crypto.randomUUID(),name,role:data.role,unit:data.role==='unidade'?data.unit:''});
-    },'Usuário cadastrado no ambiente de validação.');
+      const name=data.name.trim(),existing=accounts(s).find(p=>p.id===data.id);
+      if(data.id==='admin'||!name||!Object.hasOwn(roles,data.role)||accounts(s).some(p=>p.id!==data.id&&p.name.toLowerCase()===name.toLowerCase()))throw Error('Confira o usuário e o perfil.');
+      const scope=data.role==='gestores'?data.unit:'';
+      if(scope&&!getUnits(s).some(([id])=>id===scope))throw Error('Unidade inválida.');
+      const account={id:existing?.id??globalThis.crypto.randomUUID(),name,role:data.role,unit:scope};
+      s.accounts=[...(s.accounts??[]).filter(a=>a.id!==account.id),account];
+    },'Permissões registradas.');
     if(kind==='config')commit(s=>configure(s,unit,id,{...data,enabled:data.enabled==='on'}),'Configuração atualizada no período selecionado.');
     if(kind==='component')commit(s=>addComponent(s,unit,data),'Componente cadastrado para '+unit+'.');
     if(kind==='launch')commit(s=>{
@@ -315,18 +402,33 @@ document.addEventListener('submit',e=>{
       for(const {id} of items)setEntry(s,unit,month,id,{value:data['value-'+id],evidence:data['evidence-'+id],na:data['na-'+id]==='on'});
     },'Lançamentos salvos neste navegador.');
     if(kind==='compliance')commit(s=>saveCompliance(s,unit,month,id,data.status,data.evidence.trim()),'Conformidade registrada.');
-  }catch(err){message(err.message,true);}
+  }catch(err){if(kind==='login')$('login-status').textContent=err.message;else message(err.message,true);}
 });
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-action]');
   if(!b)return;
   const {action:op,id}=b.dataset;
   try{
-    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;message('');render();}}
+    if(!profile)return;
+    if(op==='logout'){sessionStorage.removeItem('inova2027-session');profile=null;projection=false;document.body.classList.remove('projection');render();return;}
+    if(op==='project'){projection=!projection;render();return;}
+    if(op==='score-detail')scoreExplanation(id);
+    if(op==='pending-unit'&&viewAllowed('launch')){unit=id;view='launch';render();}
+    if(op==='dash-all'||op==='dash-production'){dashMode=op==='dash-all'?'all':'production';dashId='';render();}
+    if(op==='edit-account'&&allowed(profile,'admin')){editingAccount=id;render();}
+    if(op==='cancel-account'){editingAccount='';render();}
+    if(op==='edit-component'&&allowed(profile,'config')){componentEdit=id;render();}
+    if(op==='cancel-component'){componentEdit='';render();}
+    if(op==='competence'){
+      if(!(allowed(profile,'close')||allowed(profile,'conference')&&id==='Em conferência'&&competenceState(state,unit,month)==='Aberta'))return;
+      const reason=id==='Aberta'?prompt('Justificativa para reabrir a competência'):'';if(reason===null)return;
+      commit(s=>changeCompetence(s,unit,month,id,reason,conformity),'Estado da competência atualizado.');
+    }
+    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!['meeting','history','ranking'].includes(view))projection=false;message('');render();}}
     if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
     if(op==='detail')detail(id);
     if(op==='close')$('detail').close();
-    if(op==='approve'&&allowed(profile,'review'))commit(s=>review(s,unit,month,id,'Aprovado'),'Resultado aprovado na simulação.');
+    if(op==='approve'&&allowed(profile,'review'))commit(s=>review(s,unit,month,id,'Aprovado'),'Resultado aprovado.');
     if(op==='return'&&allowed(profile,'review')){
       const reason=prompt('Motivo da devolução');
       if(reason!==null)commit(s=>review(s,unit,month,id,'Devolvido',reason),'Resultado devolvido.');
