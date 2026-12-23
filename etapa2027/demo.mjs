@@ -1,5 +1,5 @@
-import {emptyState,key} from './domain.mjs';
-import {indicators,months} from './catalog.mjs';
+import {emptyState,key} from './domain.mjs?v=2';
+import {indicators,months} from './catalog.mjs?v=2';
 export function demo(){
   const s=emptyState();
   const fixtures={

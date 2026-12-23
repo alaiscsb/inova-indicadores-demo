@@ -1,5 +1,5 @@
-import {axes,indicators,months,units} from './catalog.mjs';
-export const emptyState=()=>({components:{},targets:{},applicability:{},entries:{},compliance:{},audit:[]});
+import {axes,indicators,months,units} from './catalog.mjs?v=2';
+export const emptyState=()=>({components:{},targets:{},applicability:{},entries:{},compliance:{},audit:[],customUnits:[],customIndicators:[],accounts:[]});
 export const key=(...parts)=>parts.join('|');
 export function number(input){
   const value=String(input??'').trim();
@@ -9,17 +9,19 @@ export function number(input){
   if(!Number.isFinite(n))throw Error('Informe um número válido.');
   return n;
 }
-function scope(unit,month){
-  if(!units.some(([id])=>id===unit)||!months.includes(month))throw Error('Unidade ou competência inválida.');
+export const getUnits=s=>[...units,...(s.customUnits??[])];
+export const getIndicators=s=>[...indicators,...(s.customIndicators??[])];
+function scope(s,unit,month){
+  if(!getUnits(s).some(([id])=>id===unit)||!months.includes(month))throw Error('Unidade ou competência inválida.');
 }
 function audit(s,unit,month,item,action,before,after,reason=''){
   s.audit.unshift({at:new Date().toISOString(),unit,month,item,action,before,after,reason});
 }
 export const entry=(s,u,m,id)=>s.entries[key(u,m,id)]??{value:null,state:'Pendente',evidence:'',reason:''};
 export const target=(s,u,m,id)=>s.targets[key(u,m,id)]??null;
-export const activeIndicators=(s,u,m)=>indicators.filter(x=>s.applicability[key(u,m,x.id)]===true);
+export const activeIndicators=(s,u,m)=>getIndicators(s).filter(x=>s.applicability[key(u,m,x.id)]===true);
 export const activeComponents=(s,u,m)=>(s.components[u]??[]).filter(c=>c.from<=m&&m<=c.to&&s.applicability[key(u,m,c.id)]!==false);
-const findItem=(s,u,id)=>indicators.find(x=>x.id===id)??s.components[u]?.find(x=>x.id===id);
+const findItem=(s,u,id)=>getIndicators(s).find(x=>x.id===id)??s.components[u]?.find(x=>x.id===id);
 function invalidate(s,u,m,id){
   for(const affected of id.startsWith('prod-')?[id,'producao']:[id]){
     const previous=s.entries[key(u,m,affected)];
@@ -31,7 +33,7 @@ function invalidate(s,u,m,id){
   }
 }
 export function addComponent(s,u,{name,measure,from,to}){
-  scope(u,from);scope(u,to);
+  scope(s,u,from);scope(s,u,to);
   name=String(name??'').trim();measure=String(measure??'').trim();
   if(!name||!measure||from>to)throw Error('Preencha nome, unidade de medida e vigência válida.');
   const list=s.components[u]??[];
@@ -42,7 +44,7 @@ export function addComponent(s,u,{name,measure,from,to}){
   audit(s,u,from,item.id,'Cadastro de componente',null,item);
 }
 export function configure(s,u,id,{from,to,goal,enabled,reason}){
-  scope(u,from);scope(u,to);
+  scope(s,u,from);scope(s,u,to);
   const item=findItem(s,u,id);
   const value=number(goal);
   if(!item||from>to||!String(reason??'').trim())throw Error('Confira o intervalo e informe a justificativa.');
@@ -57,7 +59,7 @@ export function configure(s,u,id,{from,to,goal,enabled,reason}){
   }
 }
 export function setEntry(s,u,m,id,{value,evidence='',na=false}){
-  scope(u,m);
+  scope(s,u,m);
   const active=id.startsWith('prod-')?activeComponents(s,u,m):activeIndicators(s,u,m);
   if(!active.some(x=>x.id===id))throw Error('Indicador fora da configuração da competência.');
   const n=na?'NA':id==='producao'?null:number(value);
@@ -79,13 +81,13 @@ export function production(s,u,m){
   return {components,result};
 }
 export function evaluation(s,u,m,id){
-  const item=indicators.find(x=>x.id===id), row=entry(s,u,m,id),goal=target(s,u,m,id);
+  const item=getIndicators(s).find(x=>x.id===id), row=entry(s,u,m,id),goal=target(s,u,m,id);
   const result=id==='producao'&&row.value!=='NA'?production(s,u,m).result:row.value;
   const points=typeof result==='number'&&goal!==null?((item.direction==='ge'?result>=goal:result<=goal)?item.weight:0):null;
   return {result,goal,points};
 }
 export function review(s,u,m,id,state,reason=''){
-  scope(u,m);
+  scope(s,u,m);
   if(!activeIndicators(s,u,m).some(x=>x.id===id))throw Error('Indicador fora da configuração da competência.');
   const before=entry(s,u,m,id);
   if(state==='Aprovado'&&(!before.evidence||evaluation(s,u,m,id).points===null))throw Error('A aprovação exige resultado calculável e referência da evidência.');
@@ -96,7 +98,7 @@ export function review(s,u,m,id,state,reason=''){
   audit(s,u,m,id,'Conferência',before,after,reason.trim());
 }
 export function saveCompliance(s,u,m,id,status,evidence){
-  scope(u,m);
+  scope(s,u,m);
   if(!['Pendente','Cumpriu','Não cumpriu','Não aplicável'].includes(status))throw Error('Situação inválida.');
   const k=key(u,m,id),before=s.compliance[k]??null,after={status,evidence};
   s.compliance[k]=after;
@@ -111,6 +113,19 @@ export function totals(s,u,m,conformity){
   const checks=conformity.map(id=>s.compliance[key(u,m,id)]??{status:'Pendente',evidence:''});
   const base=scored.length?scores.reduce((a,b)=>a+b,0):null;
   const discount=checks.some(c=>c.status==='Não cumpriu'&&c.evidence)?10:0;
-  const ready=active.length===indicators.length&&!pending&&active.every(i=>entry(s,u,m,i.id).state==='Aprovado')&&checks.every(c=>['Cumpriu','Não cumpriu'].includes(c.status)&&c.evidence);
+  const ready=active.length>0&&!pending&&axes.every(([,max],axis)=>active.filter(i=>i.axis===axis).reduce((sum,i)=>sum+i.weight,0)===max)&&active.every(i=>entry(s,u,m,i.id).state==='Aprovado')&&checks.every(c=>['Cumpriu','Não cumpriu'].includes(c.status)&&c.evidence);
   return {scores,base,discount,final:base===null?null:Math.max(0,base-discount),pending,ready,scored:scored.length};
+}
+export function addUnit(s,code,name){
+  code=String(code??'').trim().toUpperCase();name=String(name??'').trim();
+  if(!/^[A-Z0-9-]{2,15}$/.test(code)||!name||getUnits(s).some(([id])=>id===code))throw Error('Informe sigla inédita e nome da unidade.');
+  (s.customUnits??=[]).push([code,name]);
+}
+export function addIndicator(s,{name,measure,axis,weight,direction}){
+  name=String(name??'').trim();measure=String(measure??'').trim();
+  const points=number(weight),group=Number(axis);
+  if(!name||!measure||!axes[group]||points===null||points<=0||points>axes[group][1]||!['ge','le'].includes(direction)||getIndicators(s).some(i=>i.name.toLowerCase()===name.toLowerCase()))
+    throw Error('Confira nome inédito, eixo, medida, critério e peso.');
+  const id='ind-'+globalThis.crypto.randomUUID();
+  (s.customIndicators??=[]).push({id,name,measure,axis:group,weight:points,direction});
 }

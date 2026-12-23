@@ -1,6 +1,7 @@
-import {units,months,axes,indicators,conformity} from './catalog.mjs';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals} from './domain.mjs';
-import {demo} from './demo.mjs';
+import {months,axes,conformity} from './catalog.mjs?v=2';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,getUnits,getIndicators,addUnit,addIndicator} from './domain.mjs?v=2';
+import {demo} from './demo.mjs?v=2';
+import {accounts,roles,allowed,unitScope} from './access.mjs';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -11,14 +12,14 @@ const fmt=(value,unit='')=>typeof value==='number'
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
-const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Visão para reunião']];
+const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Visão para reunião'],['dashboard','Dashboard'],['ranking','Ranking'],['admin','Administração']];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-etapa1';
 const feedback=$('feedback');
 let state, storageWarning='';
 try {state=JSON.parse(localStorage.getItem(storageKey))??demo();}
 catch {state=demo();storageWarning='Não foi possível recuperar os dados locais. O exemplo foi aberto em memória.';}
-let unit='CREFES',month='2027-11',view='launch',configId='giro';
+let unit='CREFES',month='2027-11',view='launch',configId='giro',dashId='',profile=accounts(state)[0];
 const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta'].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
 const td=value=>'<td>'+value+'</td>';
 function table(headers,rows){
@@ -26,7 +27,7 @@ function table(headers,rows){
 }
 const row=cells=>'<tr>'+cells.map(td).join('')+'</tr>';
 const columns=(groups,fn)=>groups.map(([label,items,axis])=>'<tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="6" scope="rowgroup">'+esc(label)+'</th></tr>'+items.map(fn).join('')).join('');
-const refs=()=>[...indicators,...(state.components[unit]??[])];
+const refs=()=>[...getIndicators(state),...(state.components[unit]??[])];
 const itemName=id=>refs().find(x=>x.id===id)?.name??id;
 function groups(){
   const active=activeIndicators(state,unit,month);
@@ -45,13 +46,13 @@ function input(name,value,label,attrs=''){return '<input name="'+esc(name)+'" ar
 function numericInput(name,value,label){return input(name,typeof value==='number'?value:'',label,'type="text" inputmode="decimal" placeholder="Sem lançamento"');}
 function action(label,kind,id=''){return '<button type="button" data-action="'+kind+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';}
 function configureView(){
-  const item=refs().find(x=>x.id===configId)??indicators[0];
+  const item=refs().find(x=>x.id===configId)??getIndicators(state)[0];
   const isComponent=item.id.startsWith('prod-');
   const allowed=months.filter(m=>!isComponent||item.from<=m&&m<=item.to);
   const selected=allowed.includes(month)?month:allowed[0];
   const checked=(state.applicability[key(unit,selected,item.id)]??isComponent)?' checked':'';
   const interval=selected=>allowed.map(m=>option(m,period(m),selected)).join('');
-  return `<section class="card"><h3>Metas e aplicabilidade por competência</h3>
+  return metaGrid()+`<details class="card"><summary>Configuração por intervalo de competências</summary><h3 class="subhead">Metas e aplicabilidade por competência</h3>
     <form class="form-grid" data-form="config" data-id="${esc(item.id)}">
       <label>Indicador ou componente<select id="config-item">${refs().map(x=>option(x.id,x.name,item.id)).join('')}</select></label>
       <label>Meta (${esc(item.measure)})${numericInput('goal',target(state,unit,selected,item.id),'Nova meta')}</label>
@@ -60,7 +61,7 @@ function configureView(){
       <label class="inline"><input type="checkbox" name="enabled"${checked}> Aplicável no intervalo</label>
       <button class="primary">Salvar configuração</button>
     </form><p class="muted">Use o mesmo mês nos dois campos para revisar apenas uma competência. Campo de meta vazio deixa a meta pendente no intervalo.</p>
-    <div class="monthgrid">${months.map(m=>`<div class="month ${m===month?'selected':''}">${period(m)}<b>${fmt(target(state,unit,m,item.id),item.measure)}</b><small>${(isComponent?activeComponents(state,unit,m):activeIndicators(state,unit,m)).some(x=>x.id===item.id)?'Aplicável':'Fora da configuração'}</small></div>`).join('')}</div></section>
+    <div class="monthgrid">${months.map(m=>`<div class="month ${m===month?'selected':''}">${period(m)}<b>${fmt(target(state,unit,m,item.id),item.measure)}</b><small>${(isComponent?activeComponents(state,unit,m):activeIndicators(state,unit,m)).some(x=>x.id===item.id)?'Aplicável':'Fora da configuração'}</small></div>`).join('')}</div></details>
     <section class="card"><h3>Componentes de produção da unidade</h3>
     <form class="form-grid" data-form="component"><label>Nome do componente${input('name','','Nome do componente','required maxlength="100"')}</label>
     <label>Unidade de medida${input('measure','','Unidade de medida','required maxlength="45"')}</label>
@@ -86,7 +87,7 @@ function complianceView(edit){
   }).join('')+'</section>';
 }
 function launchView(){
-  if(!groups().length)return '<section class="card"><h3>Unidade sem indicadores configurados</h3><p>Defina os indicadores aplicáveis e as metas para esta competência.</p>'+action('Configurar indicadores','config')+'</section>';
+  if(!groups().length)return '<section class="card"><h3>Unidade sem indicadores configurados</h3><p>Defina os indicadores aplicáveis e as metas para esta competência.</p>'+(allowed(profile,'config')?action('Configurar indicadores','config'):'')+'</section>';
   const hasProduction=activeIndicators(state,unit,month).some(x=>x.id==='producao');
   const fields=item=>{
     const id=item.id;
@@ -117,14 +118,14 @@ function reportView(edit){
   const rows=columns(groups(),item=>{
     const score=evaluation(state,unit,month,item.id),e=entry(state,unit,month,item.id);
     return row([action(item.name,'detail',item.id),esc(fmt(score.goal,item.measure)),esc(fmt(score.result,item.measure)),
-      esc(fmt(score.points)+' / '+item.weight),esc(e.evidence||'Sem evidência'),chip(e.state)+(edit?' '+action('Aprovar','approve',item.id)+' '+action('Devolver','return',item.id):'')+(e.reason?'<div class="muted">'+esc(e.reason)+'</div>':'')]);
+      esc(fmt(score.points)+' / '+item.weight),esc(e.evidence||'Sem evidência'),chip(e.state)+(edit&&allowed(profile,'review')?' '+action('Aprovar','approve',item.id)+' '+action('Devolver','return',item.id):'')+(e.reason?'<div class="muted">'+esc(e.reason)+'</div>':'')]);
   });
   return scoreCard()+'<section class="card"><h3>'+(edit?'Conferência dos indicadores':'Composição da nota')+'</h3>'+
     (rows?table(['Indicador','Meta','Resultado','Pontos / peso simulado','Evidência','Conferência'],rows):'<p>Sem indicadores configurados para a competência.</p>')+
-    '</section>'+complianceView(edit)+auditView();
+    '</section>'+complianceView(edit&&allowed(profile,'compliance'))+(allowed(profile,'config')?auditView():'');
 }
 function detail(id){
-  const item=indicators.find(x=>x.id===id);
+  const item=getIndicators(state).find(x=>x.id===id);
   if(!item)return;
   let content='<h2>'+esc(item.name)+'</h2><p>'+esc(unit+' · '+period(month))+'</p>';
   if(id==='producao'){
@@ -144,19 +145,105 @@ function detail(id){
   $('detail').innerHTML='<button type="button" class="right" data-action="close">Fechar</button>'+content;
   $('detail').showModal();
 }
+function previousMonth(){return months[months.indexOf(month)-1];}
+function metaGrid(){
+  return '<section class="card"><div class="toolbar"><h3>Grade de metas · '+esc(period(month))+'</h3>'+
+    (previousMonth()?action('Copiar metas de '+period(previousMonth()),'copy-targets'):'')+'</div>'+
+    '<p class="muted">A cópia preenche a grade para revisão. Salvar grava apenas '+esc(period(month))+'.</p>'+
+    '<form data-form="meta-grid">'+table(['Indicador ou componente','Medida','Aplicável','Meta do mês'],refs().filter(i=>!i.from||i.from<=month&&month<=i.to).map(i=>{
+      const enabled=state.applicability[key(unit,month,i.id)]??i.id.startsWith('prod-');
+      return row([esc(i.name)+(i.id.startsWith('prod-')?' <small class="muted">Produção</small>':''),esc(i.measure),
+        '<input type="checkbox" name="enabled-'+esc(i.id)+'" aria-label="Aplicável '+esc(i.name)+'"'+(enabled?' checked':'')+'>',
+        numericInput('goal-'+i.id,target(state,unit,month,i.id),'Meta de '+i.name)]);
+    }).join(''))+
+    '<div class="controls scroll-actions"><label>Justificativa ou referência'+input('reason','','Justificativa ou referência','required maxlength="240"')+'</label><button class="primary">Salvar metas do mês</button></div></form></section>';
+}
+function copyTargets(){
+  const from=previousMonth(),form=document.querySelector('[data-form="meta-grid"]');
+  let count=0;
+  for(const item of refs()){
+    const field=form.elements.namedItem('goal-'+item.id);
+    const check=form.elements.namedItem('enabled-'+item.id);
+    if(!field||!check)continue;
+    const active=item.id.startsWith('prod-')?activeComponents(state,unit,from):activeIndicators(state,unit,from);
+    if(!active.some(i=>i.id===item.id))continue;
+    const value=target(state,unit,from,item.id);
+    if(value===null)continue;
+    field.value=String(value);
+    if(state.applicability[key(unit,month,item.id)]===undefined)check.checked=true;
+    count++;
+  }
+  message(count?count+' meta(s) copiadas para a grade. Revise e salve o mês selecionado.':'O mês anterior não tem metas aplicáveis para copiar.');
+}
+function dashboard(){
+  const items=refs().filter(i=>months.some(m=>(i.id.startsWith('prod-')?activeComponents(state,unit,m):activeIndicators(state,unit,m)).some(x=>x.id===i.id)));
+  const item=items.find(i=>i.id===dashId)??items[0];
+  if(!item)return '<section class="card"><h3>Sem indicadores configurados para a unidade</h3></section>';
+  const series=months.map(m=>{
+    if(!item.id.startsWith('prod-'))return activeIndicators(state,unit,m).some(x=>x.id===item.id)?evaluation(state,unit,m,item.id):{};
+    if(!activeComponents(state,unit,m).some(x=>x.id===item.id))return {};
+    return {result:entry(state,unit,m,item.id).value,goal:target(state,unit,m,item.id)};
+  });
+  const data=series.flatMap(x=>[x.result,x.goal]).filter(Number.isFinite);
+  const lo=Math.min(0,...data),hi=Math.max(0,...data),range=hi-lo||1;
+  const plot=series.map((x,i)=>{
+    const bars=[['realizado',x.result],['meta',x.goal]].filter(([,v])=>Number.isFinite(v)).map(([name,v])=>
+      '<i class="'+name+'" style="--pos:'+((Math.min(0,v)-lo)/range*100)+'%;--size:'+(Math.abs(v)/range*100)+'%"></i>').join('');
+    return '<li title="'+esc(period(months[i])+' · Realizado '+fmt(x.result,item.measure)+' · Meta '+fmt(x.goal,item.measure))+'"><span class="dash-bar">'+bars+'</span><small>'+esc(period(months[i]).split(' ')[0])+'</small></li>';
+  }).join('');
+  return '<section class="card"><div class="toolbar"><h3>Evolução mensal dos indicadores</h3><label>Indicador<select id="dashboard-indicator">'+items.map(i=>option(i.id,i.name,item.id)).join('')+'</select></label></div>'+
+    '<p class="muted">■ Realizado <span class="dash-meta-label">■ Meta</span></p><div class="tablewrap"><ol class="dash-chart">'+plot+'</ol></div>'+
+    table(['Competência','Meta vigente','Realizado','Pontos simulados'],series.map((x,i)=>row([esc(period(months[i])),fmt(x.goal,item.measure),fmt(x.result,item.measure),fmt(x.points)])).join(''))+'</section>';
+}
+function ranking(){
+  const permitted=new Set(unitScope(profile,getUnits(state)).map(([id])=>id));
+  const rows=getUnits(state).map(([id,name])=>({id,name,...totals(state,id,month,conformity)}))
+    .sort((a,b)=>Number(b.ready)-Number(a.ready)||(b.final??-1)-(a.final??-1)||a.id.localeCompare(b.id));
+  let rank=0,last=null;
+  return '<section class="card"><h3>Ranking mensal · '+esc(period(month))+'</h3><p class="muted">Classificação simulada de avaliações completas. Cada perfil vê as unidades do seu escopo. Resultados parciais aparecem sem posição.</p>'+
+    table(['Posição','Unidade','Nota antes do desconto','Desconto','Nota simulada','Situação'],rows.map(r=>{
+      if(r.ready&&r.final!==last){rank++;last=r.final;}
+      if(!permitted.has(r.id))return '';
+      return row([r.ready?rank+'º':'—',esc(r.id+' · '+r.name),fmt(r.base),r.base===null?'—':fmt(r.discount),fmt(r.final),r.ready?'Completa':r.base===null?'Sem pontuação':'Parcial']);
+    }).join(''))+'</section>';
+}
+function adminView(){
+  return '<section class="card"><h3>Usuários e permissões locais</h3><p class="muted">Perfis demonstrativos para validar a experiência. O login institucional será integrado ao Portal de Soluções.</p>'+
+    table(['Nome','Perfil','Escopo'],accounts(state).map(p=>row([esc(p.name),esc(roles[p.role].label),esc(p.unit||'Todas as unidades')])).join(''))+
+    '<form class="form-grid subhead" data-form="account"><label>Nome'+input('name','','Nome do usuário','required maxlength="100"')+'</label><label>Perfil<select name="role">'+Object.entries(roles).map(([id,r])=>option(id,r.label,'unidade')).join('')+'</select></label><label>Unidade para gestão local<select name="unit">'+getUnits(state).map(([id,name])=>option(id,name,unit)).join('')+'</select></label><button class="primary">Cadastrar usuário</button></form></section>'+
+    '<section class="card"><h3>Nova unidade avaliada</h3><form class="form-grid" data-form="add-unit"><label>Sigla'+input('code','','Sigla','required maxlength="15"')+'</label><label>Nome'+input('name','','Nome da unidade','required maxlength="120"')+'</label><button class="primary">Cadastrar unidade</button></form></section>'+
+    '<section class="card"><h3>Novo indicador institucional</h3><form class="form-grid" data-form="add-indicator"><label>Nome'+input('name','','Nome do indicador','required maxlength="120"')+'</label><label>Medida'+input('measure','','Unidade de medida','required maxlength="30"')+'</label><label>Eixo<select name="axis">'+axes.map(([label],i)=>option(String(i),label,'0')).join('')+'</select></label><label>Peso simulado'+numericInput('weight',null,'Peso simulado')+'</label><label>Critério<select name="direction"><option value="ge">Maior ou igual</option><option value="le">Menor ou igual</option></select></label><button class="primary">Cadastrar indicador</button></form></section>';
+}
+
+function viewAllowed(id){
+  return ['meeting','dashboard','ranking'].includes(id)||
+    (id==='review'?allowed(profile,'review')||allowed(profile,'compliance'):allowed(profile,id));
+}
 function render(){
-  $('unit').innerHTML=units.map(([id,name])=>option(id,id+' · '+name,unit)).join('');
+  const scoped=unitScope(profile,getUnits(state));
+  if(!scoped.some(([id])=>id===unit))unit=scoped[0]?.[0]??'';
+  const visible=views.filter(([id])=>viewAllowed(id));
+  if(!viewAllowed(view))view='meeting';
+  $('profile').innerHTML=accounts(state).map(p=>option(p.id,p.name+' · '+roles[p.role].label,profile.id)).join('');
+  $('unit').innerHTML=scoped.map(([id,name])=>option(id,id+' · '+name,unit)).join('');
   $('month').innerHTML=periodOptions(month);
-  $('view').innerHTML=views.map(([id,name])=>option(id,name,view)).join('');
-  $('nav').innerHTML=views.map(([id,name])=>'<button type="button" data-action="view" data-id="'+id+'" class="'+(id===view?'active':'')+'"'+(id===view?' aria-current="page"':'')+'>'+esc(name)+'</button>').join('');
+  $('view').innerHTML=visible.map(([id,name])=>option(id,name,view)).join('');
+  $('nav').innerHTML=visible.map(([id,name])=>'<button type="button" data-action="view" data-id="'+id+'" class="'+(id===view?'active':'')+'"'+(id===view?' aria-current="page"':'')+'>'+esc(name)+'</button>').join('');
   $('content').innerHTML='<h1>'+esc(views.find(([id])=>id===view)[1])+'</h1><p class="muted">'+esc(unit+' · '+period(month))+'</p>'+
     '<aside class="notice"><strong>Ambiente de validação · dados de exemplo em CREFES e HABF</strong><details><summary>Critérios de cálculo pendentes de homologação</summary><p>Pesos por indicador, operadores, produção pela média simples limitada a 100% por componente e desconto único de 10 pontos são critérios simulados. Indicadores sem dados ou não aplicáveis ficam sem pontuação e sem redistribuição. Os resultados são locais ao navegador.</p></details></aside>'+
-    (view==='launch'?launchView():view==='config'?configureView():reportView(view==='review'));
+    ({launch:launchView,config:configureView,review:()=>reportView(true),meeting:()=>reportView(false),dashboard,ranking,admin:adminView}[view]());
   const pick=$('config-item');
   if(pick)pick.onchange=()=>{configId=pick.value;render();};
+  if($('dashboard-indicator'))$('dashboard-indicator').onchange=e=>{dashId=e.target.value;render();};
 }
 for(const [id,set] of [['unit',v=>{unit=v;configId='giro';}],['month',v=>{month=v;}],['view',v=>{view=v;}]])
   $(id).onchange=e=>{set(e.target.value);message('');render();};
+$('profile').onchange=e=>{profile=accounts(state).find(p=>p.id===e.target.value)??accounts(state)[0];message('');render();};
+$('menu-toggle').onclick=()=>{
+  const closed=$('sidebar').hidden=!$('sidebar').hidden;
+  $('layout').classList.toggle('sidebar-closed',closed);
+  $('menu-toggle').setAttribute('aria-expanded',String(!closed));
+};
 document.addEventListener('submit',e=>{
   const form=e.target,kind=form.dataset.form;
   if(!kind)return;
@@ -164,6 +251,24 @@ document.addEventListener('submit',e=>{
   const data=Object.fromEntries(new FormData(form));
   const id=form.dataset.id;
   try{
+    const permission=({config:'config','meta-grid':'config',component:'config',launch:'launch',compliance:'compliance',account:'admin','add-unit':'admin','add-indicator':'admin'})[kind];
+    if(!permission||!allowed(profile,permission))throw Error('Perfil sem permissão para esta ação.');
+    if(kind==='meta-grid')commit(s=>{
+      for(const item of refs()){
+        if(!Object.hasOwn(data,'goal-'+item.id))continue;
+        const enabled=data['enabled-'+item.id]==='on';
+        if(data['goal-'+item.id]===''&&!enabled&&target(s,unit,month,item.id)===null&&s.applicability[key(unit,month,item.id)]!==true)continue;
+        configure(s,unit,item.id,{from:month,to:month,goal:data['goal-'+item.id],enabled,reason:data.reason});
+      }
+    },'Metas atualizadas somente em '+period(month)+'.');
+    if(kind==='add-unit')commit(s=>addUnit(s,data.code,data.name),'Unidade cadastrada.');
+    if(kind==='add-indicator')commit(s=>addIndicator(s,data),'Indicador cadastrado. Configure a aplicabilidade nas unidades.');
+    if(kind==='account')commit(s=>{
+      const name=data.name.trim();
+      if(!name||!Object.hasOwn(roles,data.role)||accounts(s).some(p=>p.name.toLowerCase()===name.toLowerCase()))throw Error('Informe um nome inédito e um perfil válido.');
+      if(data.role==='unidade'&&!getUnits(s).some(([id])=>id===data.unit))throw Error('Selecione uma unidade válida.');
+      (s.accounts??=[]).push({id:globalThis.crypto.randomUUID(),name,role:data.role,unit:data.role==='unidade'?data.unit:''});
+    },'Usuário cadastrado no ambiente de validação.');
     if(kind==='config')commit(s=>configure(s,unit,id,{...data,enabled:data.enabled==='on'}),'Configuração atualizada no período selecionado.');
     if(kind==='component')commit(s=>addComponent(s,unit,data),'Componente cadastrado para '+unit+'.');
     if(kind==='launch')commit(s=>{
@@ -179,11 +284,12 @@ document.addEventListener('click',e=>{
   if(!b)return;
   const {action:op,id}=b.dataset;
   try{
-    if(op==='view'||op==='config'){view=op==='config'?'config':id;message('');render();}
+    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;message('');render();}}
+    if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
     if(op==='detail')detail(id);
     if(op==='close')$('detail').close();
-    if(op==='approve')commit(s=>review(s,unit,month,id,'Aprovado'),'Resultado aprovado na simulação.');
-    if(op==='return'){
+    if(op==='approve'&&allowed(profile,'review'))commit(s=>review(s,unit,month,id,'Aprovado'),'Resultado aprovado na simulação.');
+    if(op==='return'&&allowed(profile,'review')){
       const reason=prompt('Motivo da devolução');
       if(reason!==null)commit(s=>review(s,unit,month,id,'Devolvido',reason),'Resultado devolvido.');
     }

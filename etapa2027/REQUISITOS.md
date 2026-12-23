@@ -35,3 +35,25 @@ Eixos da referência de 2027: Sustentabilidade Financeira (35), Desempenho Assis
 2. No módulo de metas, cadastre um componente em uma unidade, configure a meta para um intervalo e altere somente novembro. Confira outubro e dezembro.
 3. Abra Lançamento mensal, informe realizado zero ou deixe em branco e salve. Valide a diferença. Abra Conferência e devolva com motivo.
 4. Configure um resultado calculável com evidência, aprove e corrija a meta em uma competência. Confira o retorno a Pendente e o registro da revisão.
+
+## Etapa 2 · grade, perfis e acompanhamento
+
+A grade reúne indicadores e componentes válidos no mês da unidade. Copiar a competência anterior prepara um rascunho no formulário. Ao salvar, apenas a competência atual é gravada, com justificativa, histórico e reabertura quando houver aprovação afetada. Registros históricos das unidades removidas do seletor permanecem no armazenamento local.
+
+O escopo de avaliação começa com os quatro hospitais e o CREFES. AME, CEDlog e Sede saíram da seleção inicial. A Sede permanece representada nos perfis de Qualidade e Diretoria. O administrador pode cadastrar outras unidades avaliadas ou indicadores e configurar sua aplicabilidade.
+
+| Perfil de validação | Permissões propostas |
+|---|---|
+| Alais · Administração | Configuração, lançamento, aprovação, devolução, usuários, unidades e indicadores |
+| Fabrícia · Qualidade da Sede | Lançamento e correção, metas com justificativa, conformidade e organização da reunião. Aprovação final reservada à administração nesta etapa |
+| Diretoria da Sede | Leitura das avaliações de todas as unidades |
+| Gestão da unidade | A mesma navegação de leitura, limitada à unidade vinculada |
+
+A troca de perfil é uma simulação. O GitHub Pages não autentica pessoas nem bloqueia acesso ao código. Cadastro, escopo e histórico são locais ao navegador. O dashboard exibe realizado e meta ao longo do ano. O ranking simulado posiciona apenas avaliações com indicadores aprovados, soma de pesos por eixo consistente e conformidade preenchida com evidência. Notas parciais ficam sem posição.
+
+### Melhorias para a implantação
+
+- Separar lançamento, revisão de metas e aprovação final por permissões, com delegação temporária e revisão de acessos.
+- Criar fila de pendências por unidade e competência, com alertas para metas em branco e prazo de fechamento.
+- Guardar versões oficialmente fechadas e permitir reabertura com justificativa e autorização.
+- Validar ranking, exceções e comparabilidade entre unidades antes de uso institucional.
