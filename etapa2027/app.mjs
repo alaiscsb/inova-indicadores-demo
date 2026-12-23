@@ -24,8 +24,8 @@ try {profile=accounts(state).find(a=>a.id===sessionStorage.getItem('inova2027-se
 
 const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta'].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
 const td=value=>'<td>'+value+'</td>';
-function table(headers,rows){
-  return '<div class="tablewrap" tabindex="0"><table><thead><tr>'+headers.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
+function table(headers,rows,grouped=false){
+  return '<div class="tablewrap" tabindex="0"><table><thead><tr>'+headers.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead>'+(grouped?rows:'<tbody>'+rows+'</tbody>')+'</table></div>';
 }
 const row=cells=>'<tr>'+cells.map(td).join('')+'</tr>';
 const columns=(groups,fn)=>groups.map(([label,items,axis])=>'<tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="6" scope="rowgroup">'+esc(label)+'</th></tr>'+items.map(fn).join('')).join('');
@@ -126,13 +126,17 @@ function reportView(edit){
 function compareResult(item,competence){
   if(!competence||!activeIndicators(state,unit,competence).some(i=>i.id===item.id))return '<span class="muted">—</span>';
   const result=evaluation(state,unit,competence,item.id);
-  const status=result.points===null?'':result.points>0?'met':'missed';
-  return '<div class="compare-value '+status+'"><strong><span aria-hidden="true">'+(status==='met'?'✓ ':status==='missed'?'× ':'')+'</span>'+fmt(result.result,item.measure)+'</strong>'+
-    '<small>Meta '+fmt(result.goal,item.measure)+'</small>'+(result.points===null?'':'<small>'+fmt(result.points)+' pts</small>')+'</div>';
+  return compareValue(result,item.measure);
 }
-function resultTrend(item){
+function compareValue({result,goal,points,met},measure){
+  const hit=met??(points==null?null:points>0);
+  const status=hit===null?'':hit?'met':'missed';
+  return '<div class="compare-value '+status+'"><strong><span aria-hidden="true">'+(status==='met'?'✓ ':status==='missed'?'× ':'')+'</span>'+fmt(result,measure)+'</strong>'+
+    '<small>Meta '+fmt(goal,measure)+'</small>'+(points==null?'':'<small>'+fmt(points)+' pts</small>')+'</div>';
+}
+function resultTrend(item,forMonth=m=>activeIndicators(state,unit,m).some(i=>i.id===item.id)?evaluation(state,unit,m,item.id):{}){
   const periods=months.filter(m=>m<=month);
-  const data=periods.map(m=>activeIndicators(state,unit,m).some(i=>i.id===item.id)?evaluation(state,unit,m,item.id):{});
+  const data=periods.map(forMonth);
   const finite=data.flatMap(x=>[x.result,x.goal]).filter(Number.isFinite);
   if(!finite.length)return '<span class="muted">—</span>';
   const low=Math.min(0,...finite),high=Math.max(0,...finite),scale=high-low||1;
@@ -140,7 +144,8 @@ function resultTrend(item){
   const path=data.map((d,i)=>Number.isFinite(d.goal)?(i>0&&Number.isFinite(data[i-1].goal)?'L':'M')+x(i)+','+y(d.goal):'').join(' ');
   const bars=data.map((d,i)=>{
     const detail=period(periods[i])+' · Realizado '+fmt(d.result,item.measure)+' · Meta '+fmt(d.goal,item.measure);
-    const rect=Number.isFinite(d.result)?'<rect x="'+(x(i)-span*.29)+'" y="'+Math.min(y(0),y(d.result))+'" width="'+span*.58+'" height="'+Math.max(1,Math.abs(y(0)-y(d.result)))+'" rx="2" class="'+(d.points===null?'neutral':d.points>0?'met':'missed')+'"/>':'';
+    const hit=d.met??(d.points==null?null:d.points>0);
+    const rect=Number.isFinite(d.result)?'<rect x="'+(x(i)-span*.29)+'" y="'+Math.min(y(0),y(d.result))+'" width="'+span*.58+'" height="'+Math.max(1,Math.abs(y(0)-y(d.result)))+'" rx="2" class="'+(hit===null?'neutral':hit?'met':'missed')+'"/>':'';
     const marker=Number.isFinite(d.goal)?'<circle class="compare-goal" cx="'+x(i)+'" cy="'+y(d.goal)+'" r="2"/>':'';
     return '<g><title>'+esc(detail)+'</title>'+rect+marker+'<text x="'+x(i)+'" y="60" class="'+(periods[i]===month?'selected':'')+'">'+esc(period(periods[i]).split(' ')[0])+'</text></g>';
   }).join('');
@@ -149,17 +154,37 @@ function resultTrend(item){
 function meetingView(){
   const previous=previousMonth();
   const applicable=getIndicators(state).filter(i=>[month,previous].some(m=>m&&activeIndicators(state,unit,m).some(x=>x.id===i.id)));
+  const productionMonths=new Map(months.filter(m=>m<=month&&activeIndicators(state,unit,m).some(i=>i.id==='producao'))
+    .map(m=>[m,production(state,unit,m).components]));
+  const componentById=new Map([...(productionMonths.get(previous)??[]),...(productionMonths.get(month)??[])].map(c=>[c.id,c]));
+  function componentData(id,m){
+    const c=productionMonths.get(m)?.find(x=>x.id===id);
+    return c?{result:c.value,goal:c.goal,met:c.ratio===null?null:c.ratio>=100}:null;
+  }
   const comparison=axes.map(([label],axis)=>{
     const members=applicable.filter(i=>i.axis===axis);
     if(!members.length)return '';
-    return '<tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="4" scope="rowgroup">'+esc(label)+'</th></tr>'+
-      members.map(item=>row([
-        '<button type="button" class="link compare-indicator" data-action="detail" data-id="'+esc(item.id)+'">'+esc(item.name)+'</button>',
-        compareResult(item,month),compareResult(item,previous),resultTrend(item)
-      ])).join('');
+    return '<tbody><tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="4">'+esc(label)+'</th></tr></tbody>'+
+      members.map(item=>{
+        const hasComponents=item.id==='producao'&&componentById.size>0;
+        const label=hasComponents?productionToggle('production-comparison',item.name):
+          '<button type="button" class="link compare-indicator" data-action="detail" data-id="'+esc(item.id)+'">'+esc(item.name)+'</button>';
+        const parent='<tbody>'+row([label,compareResult(item,month),compareResult(item,previous),resultTrend(item)])+'</tbody>';
+        if(!hasComponents)return parent;
+        const children=[...componentById.values()].map(component=>{
+          const valueFor=m=>componentData(component.id,m);
+          const cell=m=>{
+            const value=valueFor(m);
+            return value?compareValue(value,component.measure):'<span class="muted">—</span>';
+          };
+          return '<tr class="comparison-component"><th scope="row"><span aria-hidden="true">↳</span> '+esc(component.name)+'</th>'+
+            td(cell(month))+td(cell(previous))+td(resultTrend(component,m=>valueFor(m)??{}))+'</tr>';
+        }).join('');
+        return parent+'<tbody id="production-comparison"'+(expandedProduction.has('production-comparison')?'':' hidden')+'>'+children+'</tbody>';
+      }).join('');
   }).join('');
   return scoreCard()+'<section class="card unit-comparison"><div class="toolbar"><h3>Comparativo por categoria</h3><p class="muted">■ Realizado <span class="dash-meta-label">━ Meta</span></p></div>'+
-    (comparison?table(['Indicador',period(month),previous?period(previous):'Mês anterior','Evolução'],comparison):'<p>Sem indicadores nas competências selecionadas.</p>')+
+    (comparison?table(['Indicador',period(month),previous?period(previous):'Mês anterior','Evolução'],comparison,true):'<p>Sem indicadores nas competências selecionadas.</p>')+
     '</section>'+complianceView(false);
 }
 function detail(id){
@@ -305,7 +330,11 @@ function pendingView(){
       action(r.id+' · '+r.name,'pending-unit',r.id),r.configured?r.targets:'—',r.configured?r.entries:'—',r.configured?r.review:'—',r.conformity,chip(competenceState(state,r.id,month))
     ])).join(''))+'</section>';
 }
-let productionExpanded=false;
+const expandedProduction=new Set();
+function productionToggle(id,label){
+  const open=expandedProduction.has(id);
+  return '<button class="history-expand" type="button" data-action="toggle-production" aria-expanded="'+open+'" aria-controls="'+id+'"><span aria-hidden="true">'+(open?'▾':'▸')+'</span> '+esc(label)+'</button>';
+}
 function historyView(){
   const periods=months.filter(m=>m===month||activeIndicators(state,unit,m).some(i=>evaluation(state,unit,m,i.id).result!==null));
   const indicators=getIndicators(state).filter(i=>periods.some(m=>activeIndicators(state,unit,m).some(x=>x.id===i.id)));
@@ -329,14 +358,14 @@ function historyView(){
   for(const i of indicators){
     const isProduction=i.id==='producao';
     const name=isProduction&&components.length
-      ?'<button class="history-expand" type="button" data-action="history-production" aria-expanded="'+productionExpanded+'" aria-controls="production-history"><span aria-hidden="true">'+(productionExpanded?'▾':'▸')+'</span> '+esc(i.name)+'</button>'
+      ?productionToggle('production-history',i.name)
       :'<span aria-hidden="true">'+['◈','✚','▦','◉'][i.axis]+'</span> '+esc(i.name);
     rows+='<tbody><tr><th scope="row">'+name+'</th>'+periods.map(m=>{
       if(!activeIndicators(state,unit,m).some(x=>x.id===i.id))return monthCell(m,'—');
       const e=evaluation(state,unit,m,i.id);
       return monthCell(m,resultCell(e.result,e.goal,e.points,i.measure,e.points===null?null:e.points>0));
     }).join('')+'</tr></tbody>';
-    if(isProduction&&components.length)rows+='<tbody id="production-history"'+(productionExpanded?'':' hidden')+'>'+componentRows+'</tbody>';
+    if(isProduction&&components.length)rows+='<tbody id="production-history"'+(expandedProduction.has('production-history')?'':' hidden')+'>'+componentRows+'</tbody>';
   }
   const final=periods.map(m=>{
     const t=totals(state,unit,m,conformity);
@@ -492,11 +521,13 @@ document.addEventListener('click',e=>{
     if(!profile)return;
     if(op==='logout'){sessionStorage.removeItem('inova2027-session');profile=null;projection=false;document.body.classList.remove('projection');render();return;}
     if(op==='project'){projection=!projection;render();return;}
-    if(op==='history-production'){
-      productionExpanded=!productionExpanded;
-      $('production-history').hidden=!productionExpanded;
-      b.setAttribute('aria-expanded',String(productionExpanded));
-      b.firstElementChild.textContent=productionExpanded?'▾':'▸';
+    if(op==='toggle-production'){
+      const id=b.getAttribute('aria-controls');
+      const open=!expandedProduction.has(id);
+      if(open)expandedProduction.add(id);else expandedProduction.delete(id);
+      $(id).hidden=!open;
+      b.setAttribute('aria-expanded',String(open));
+      b.firstElementChild.textContent=open?'▾':'▸';
     }
     if(op==='score-detail')scoreExplanation(id);
     if(op==='pending-unit'&&viewAllowed('launch')){unit=id;view='launch';render();}

@@ -162,3 +162,7 @@ body.projection .history-grid tfoot td,body.projection .position-card>span,body.
 .score-strip .score-primary{color:var(--inova-navy);background:#eef3fb}
 .score-strip .score-primary label,.score-strip .score-primary label span{color:var(--inova-navy)}
 body.projection .compare-value strong{font-size:1.17rem}
+.unit-comparison .comparison-component th{background:#f4f7fc;color:var(--inova-navy);font-size:.86rem;text-transform:none;letter-spacing:normal;padding-left:1.2rem}
+.unit-comparison .comparison-component th span{color:#a62869;margin-right:.25rem}
+.unit-comparison .comparison-component td{background:#fafbfe}
+.unit-comparison .comparison-component td:nth-child(2){background:#edf2fc}
