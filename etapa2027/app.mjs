@@ -19,7 +19,7 @@ const feedback=$('feedback');
 let state, storageWarning='';
 try {state=JSON.parse(localStorage.getItem(storageKey))??demo();}
 catch {state=demo();storageWarning='Não foi possível recuperar os dados locais. O exemplo foi aberto em memória.';}
-let unit='CREFES',month='2027-11',view='launch',configId='giro',dashId='',profile=accounts(state)[0];
+let unit='CREFES',month='2027-11',view=globalThis.location?.hash==='#ranking'?'ranking':'launch',configId='giro',dashId='',rankPeriod='all',profile=accounts(state)[0];
 const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta'].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
 const td=value=>'<td>'+value+'</td>';
 function table(headers,rows){
@@ -195,17 +195,40 @@ function dashboard(){
     '<p class="muted">■ Realizado <span class="dash-meta-label">■ Meta</span></p><div class="tablewrap"><ol class="dash-chart">'+plot+'</ol></div>'+
     table(['Competência','Meta vigente','Realizado','Pontos simulados'],series.map((x,i)=>row([esc(period(months[i])),fmt(x.goal,item.measure),fmt(x.result,item.measure),fmt(x.points)])).join(''))+'</section>';
 }
-function ranking(){
-  const permitted=new Set(unitScope(profile,getUnits(state)).map(([id])=>id));
-  const rows=getUnits(state).map(([id,name])=>({id,name,...totals(state,id,month,conformity)}))
+function monthlyStandings(competence){
+  const rows=getUnits(state).map(([id,name])=>({id,name,...totals(state,id,competence,conformity)}))
     .sort((a,b)=>Number(b.ready)-Number(a.ready)||(b.final??-1)-(a.final??-1)||a.id.localeCompare(b.id));
-  let rank=0,last=null;
-  return '<section class="card"><h3>Ranking mensal · '+esc(period(month))+'</h3><p class="muted">Classificação simulada de avaliações completas. Cada perfil vê as unidades do seu escopo. Resultados parciais aparecem sem posição.</p>'+
-    table(['Posição','Unidade','Nota antes do desconto','Desconto','Nota simulada','Situação'],rows.map(r=>{
-      if(r.ready&&r.final!==last){rank++;last=r.final;}
-      if(!permitted.has(r.id))return '';
-      return row([r.ready?rank+'º':'—',esc(r.id+' · '+r.name),fmt(r.base),r.base===null?'—':fmt(r.discount),fmt(r.final),r.ready?'Completa':r.base===null?'Sem pontuação':'Parcial']);
-    }).join(''))+'</section>';
+  let position=0,last=null;
+  return rows.map(row=>{
+    if(row.ready&&row.final!==last){position++;last=row.final;}
+    return {...row,position:row.ready?position:null};
+  });
+}
+function ranking(){
+  const scoped=unitScope(profile,getUnits(state));
+  const permitted=new Set(scoped.map(([id])=>id));
+  const annual=months.map(m=>monthlyStandings(m).filter(r=>permitted.has(r.id)));
+  const all=annual.flat();
+  const report=rankPeriod==='all'?all:annual[months.indexOf(rankPeriod)];
+  const summary=[
+    [scoped.length,scoped.length===1?'Unidade no escopo':'Unidades no escopo'],
+    [rankPeriod==='all'?months.length:1,rankPeriod==='all'?'Competências de 2027':'Competência selecionada'],
+    [report.filter(r=>r.ready).length,'Avaliações classificadas'],
+    [report.filter(r=>!r.ready&&r.final!==null).length,'Avaliações parciais']
+  ];
+  const stats='<div class="rank-summary">'+summary.map(([value,label])=>'<div><span>'+esc(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div>';
+  const controls='<div class="rank-intro"><div><h2>Desempenho das unidades</h2><p class="muted">Posições por competência, com notas na escala de 100 pontos.</p></div><label>Recorte do ranking<select id="rank-period">'+option('all','Visão geral · jan–dez de 2027',rankPeriod)+periodOptions(rankPeriod)+'</select></label></div>';
+  const unitLabel=(id,name)=>'<strong class="rank-unit-code">'+esc(id)+'</strong><span class="rank-unit-name">'+esc(name)+'</span>';
+  const cell=r=>r?.ready?'<span class="rank-cell ranked"><strong>'+r.position+'º</strong><small>'+esc(fmt(r.final))+' pts</small></span>'
+    :r?.final!==null&&r?.final!==undefined?'<span class="rank-cell partial"><strong>'+esc(fmt(r.final))+' pts</strong><small>Parcial</small></span>'
+    :'<span class="rank-missing" aria-label="Sem pontuação">—</span>';
+  const monthRows=()=>report.map(r=>row([r.ready?'<strong class="rank-place">'+r.position+'º</strong>':'—',unitLabel(r.id,r.name),fmt(r.base),r.base===null?'—':fmt(r.discount),fmt(r.final),chip(r.ready?'Classificada':r.base===null?'Sem pontuação':'Parcial')])).join('');
+  const matrix=()=>scoped.map(([id,name])=>'<tr><th scope="row">'+unitLabel(id,name)+'</th>'+annual.map(rows=>td(cell(rows.find(r=>r.id===id)))).join('')+'</tr>').join('');
+  const content=rankPeriod==='all'
+    ?table(['Unidade',...months.map(m=>period(m).split(' ')[0])],matrix())
+    :table(['Posição','Unidade','Nota antes do desconto','Desconto','Nota simulada','Situação'],monthRows());
+  return '<section class="card rank-card'+(rankPeriod==='all'?' rank-matrix':'')+'">'+controls+stats+content+
+    '<p class="rank-note"><span><i class="rank-dot"></i> Classificada</span><span><i class="rank-dot partial"></i> Parcial, sem posição</span><span>— Sem pontuação</span></p></section>';
 }
 function adminView(){
   return '<section class="card"><h3>Usuários e permissões locais</h3><p class="muted">Perfis demonstrativos para validar a experiência. O login institucional será integrado ao Portal de Soluções.</p>'+
@@ -228,10 +251,25 @@ function render(){
   $('unit').innerHTML=scoped.map(([id,name])=>option(id,id+' · '+name,unit)).join('');
   $('month').innerHTML=periodOptions(month);
   $('view').innerHTML=visible.map(([id,name])=>option(id,name,view)).join('');
-  $('nav').innerHTML=visible.map(([id,name])=>'<button type="button" data-action="view" data-id="'+id+'" class="'+(id===view?'active':'')+'"'+(id===view?' aria-current="page"':'')+'>'+esc(name)+'</button>').join('');
-  $('content').innerHTML='<h1>'+esc(views.find(([id])=>id===view)[1])+'</h1><p class="muted">'+esc(unit+' · '+period(month))+'</p>'+
+  $('layout').classList.toggle('is-ranking',view==='ranking');
+  document.body.classList.toggle('is-ranking',view==='ranking');
+  const modules=[
+    ['Operação',[['launch','▤'],['config','⊞'],['review','✓']]],
+    ['Apresentação',[['meeting','◫'],['dashboard','▥'],['ranking','≡']]],
+    ['Sistema',[['admin','⚙']]]
+  ];
+  const nameById=new Map(visible);
+  $('nav').innerHTML=modules.map(([group,items])=>{
+    const links=items.filter(([id])=>nameById.has(id)).map(([id,icon])=>'<button type="button" data-action="view" data-id="'+id+'" class="'+(id===view?'active':'')+'"'+(id===view?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+esc(nameById.get(id))+'</button>').join('');
+    return links?'<div class="nav-group"><p>'+group+'</p>'+links+'</div>':'';
+  }).join('');
+  const presentation=['meeting','ranking'].includes(view);
+  const presentationTabs=presentation?'<div class="presentation-switch" aria-label="Apresentação">'+
+    [['meeting','Visão para reunião'],['ranking','Ranking institucional']].map(([id,label])=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+label+'</button>').join('')+'</div>':'';
+  $('content').innerHTML=presentationTabs+'<div class="page-heading"><div><h1>'+esc(view==='ranking'?'Ranking institucional':views.find(([id])=>id===view)[1])+'</h1><p class="muted">'+esc(view==='ranking'?(profile.role==='unidade'?unit+' · 2027':'Visão da rede · 2027'):unit+' · '+period(month))+'</p></div></div>'+
     '<aside class="notice"><strong>Ambiente de validação · dados de exemplo em CREFES e HABF</strong><details><summary>Critérios de cálculo pendentes de homologação</summary><p>Pesos por indicador, operadores, produção pela média simples limitada a 100% por componente e desconto único de 10 pontos são critérios simulados. Indicadores sem dados ou não aplicáveis ficam sem pontuação e sem redistribuição. Os resultados são locais ao navegador.</p></details></aside>'+
     ({launch:launchView,config:configureView,review:()=>reportView(true),meeting:()=>reportView(false),dashboard,ranking,admin:adminView}[view]());
+  if($('rank-period'))$('rank-period').onchange=e=>{rankPeriod=e.target.value;render();};
   const pick=$('config-item');
   if(pick)pick.onchange=()=>{configId=pick.value;render();};
   if($('dashboard-indicator'))$('dashboard-indicator').onchange=e=>{dashId=e.target.value;render();};

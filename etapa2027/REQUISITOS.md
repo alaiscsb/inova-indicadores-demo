@@ -57,3 +57,7 @@ A troca de perfil é uma simulação. O GitHub Pages não autentica pessoas nem 
 - Criar fila de pendências por unidade e competência, com alertas para metas em branco e prazo de fechamento.
 - Guardar versões oficialmente fechadas e permitir reabertura com justificativa e autorização.
 - Validar ranking, exceções e comparabilidade entre unidades antes de uso institucional.
+
+## Apresentação institucional
+
+O ranking integra a apresentação e abre na matriz anual com as unidades permitidas pelo perfil e as 12 competências. Cada competência tem sua própria classificação. O recorte mensal detalha nota, desconto e situação. O filtro da unidade e a competência do lançamento não alteram essa visão. Notas parciais ficam visíveis sem posição. Nenhuma média anual é usada para classificar as unidades nesta etapa.
