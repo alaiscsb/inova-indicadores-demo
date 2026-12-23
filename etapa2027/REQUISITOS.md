@@ -73,3 +73,9 @@ Qualidade revisa metas somente em competências abertas, registra lançamentos e
 ## Histórico e projeção
 
 A base de teste cobre janeiro a outubro de 2027. A atualização acrescenta meses sem substituir competências com dados ou configurações editadas. A linha de produção contratualizada expande os componentes vigentes e suas metas. O histórico diferencia cumprimento e ausência de base, destaca a competência selecionada e mostra a nota final no rodapé. O ranking apresenta primeiro a posição e a nota da competência selecionada, com notas inferiores a 70 em vermelho.
+
+## Ranking anual e comparativo
+
+A classificação geral de 2027 usa provisoriamente a média simples das notas finais de competências completas. Cada unidade informa quantas competências entraram na média. Avaliações parciais e meses sem nota ficam fora do cálculo. As posições mensais continuam no histórico abaixo da classificação geral, independentemente da competência selecionada nas demais telas. Notas menores que 70 aparecem em vermelho e, a partir de 70, em verde. A média e o critério de elegibilidade permanecem sujeitos à homologação.
+
+Resultados da unidade compara a competência selecionada com a anterior, agrupada por eixo, e mostra a evolução do realizado e da meta até a competência em análise.
