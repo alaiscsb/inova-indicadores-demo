@@ -6,6 +6,7 @@ import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const format=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
+const annualMeanFormat=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmt=(value,unit='')=>typeof value==='number'
   ?(unit==='R$'?'R$ ':'')+format.format(value)+(unit==='%'?'%':unit==='dias'?' dias':'')
   :value==='NA'?'Não aplicável':'—';
@@ -272,8 +273,8 @@ function monthlyStandings(competence){
     return {...row,position:row.ready?position:null};
   });
 }
-function scoreMark(value,suffix=''){
-  return value===null?'—':'<strong class="'+(value<70?'score-below':'score-value')+'">'+esc(fmt(value)+suffix)+'</strong>';
+function scoreMark(value,suffix='',formatValue=fmt){
+  return value===null?'—':'<strong class="'+(value<70?'score-below':'score-value')+'">'+esc(formatValue(value)+suffix)+'</strong>';
 }
 function ranking(){
   const scoped=unitScope(profile,getUnits(state));
@@ -298,7 +299,7 @@ function ranking(){
   return '<section class="card rank-card rank-overall"><div class="toolbar"><h2>Classificação anual</h2><span class="rank-year">2027</span></div>'+
     '<p class="muted">Média das notas finais das competências completas. Meses parciais e meses sem nota ficam fora da média.</p>'+
     table(['Posição','Unidade','Média','Meses avaliados'],overall.map(r=>row([
-      r.position===null?'—':'<strong class="rank-place">'+r.position+'º</strong>',unitLabel(r.id,r.name),scoreMark(r.mean,' pts'),r.count
+      r.position===null?'—':'<strong class="rank-place">'+r.position+'º</strong>',unitLabel(r.id,r.name),scoreMark(r.mean,' pts',value=>annualMeanFormat.format(value)),r.count
     ])).join(''))+'</section>'+
     '<section class="card rank-card rank-matrix"><h3>Notas por mês</h3>'+
     table(['Unidade',...months.map(m=>period(m).split(' ')[0])],matrix)+
