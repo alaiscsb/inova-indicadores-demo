@@ -31,6 +31,17 @@ test('cria produção por unidade e respeita vigência e metas mensais',()=>{
   setEntry(s,u,m,id,{value:'120'});
   assert.equal(production(s,u,m).result,100);
   assert.equal(evaluation(s,u,m,'producao').points,15);
+  const [aboveTarget]=production(s,u,m).components;
+  assert.equal(aboveTarget.ratio,120);
+  assert.equal(aboveTarget.contribution,100);
+  addComponent(s,u,{name:'Segundo componente',measure:'exames',from:m,to:'2027-12'});
+  const [,second]=activeComponents(s,u,m);
+  change(s,u,second.id,m,'2027-12',200);
+  assert.equal(production(s,u,m).components[0].contribution,null);
+  setEntry(s,u,m,second.id,{value:'100'});
+  const combined=production(s,u,m);
+  assert.deepEqual(combined.components.map(c=>c.contribution),[50,25]);
+  assert.equal(combined.result,75);
   assert.equal(production(s,u,'2027-12').result,null);
   change(s,u,'producao',m,m,100,false);
   assert.equal(activeIndicators(s,u,m).length,0);

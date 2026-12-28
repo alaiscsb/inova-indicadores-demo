@@ -1,5 +1,5 @@
 import {months,axes,conformity} from './catalog.mjs?v=4';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator} from './domain.mjs?v=4';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator} from './domain.mjs?v=8';
 import {demo,withInitialQuarter} from './demo.mjs?v=5';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
@@ -128,11 +128,15 @@ function compareResult(item,competence){
   const result=evaluation(state,unit,competence,item.id);
   return compareValue(result,item.measure);
 }
-function compareValue({result,goal,points,met},measure){
+function formatContribution(value){
+  return value==null?'—':fmt(value)+' p.p.';
+}
+function compareValue({result,goal,points,met,ratio,contribution},measure){
   const hit=met??(points==null?null:points>0);
   const status=hit===null?'':hit?'met':'missed';
   return '<div class="compare-value '+status+'"><strong><span aria-hidden="true">'+(status==='met'?'✓ ':status==='missed'?'× ':'')+'</span>'+fmt(result,measure)+'</strong>'+
-    '<small>Meta '+fmt(goal,measure)+'</small>'+(points==null?'':'<small>'+fmt(points)+' pts</small>')+'</div>';
+    '<small>Meta '+fmt(goal,measure)+'</small>'+(points==null?'':'<small>'+fmt(points)+' pts</small>')+
+    (ratio===undefined?'':'<small>Cumprimento '+fmt(ratio,'%')+'</small><small>Contribuição '+formatContribution(contribution)+'</small>')+'</div>';
 }
 function resultTrend(item,forMonth=m=>activeIndicators(state,unit,m).some(i=>i.id===item.id)?evaluation(state,unit,m,item.id):{}){
   const periods=months.filter(m=>m<=month);
@@ -159,7 +163,7 @@ function meetingView(){
   const componentById=new Map([...(productionMonths.get(previous)??[]),...(productionMonths.get(month)??[])].map(c=>[c.id,c]));
   function componentData(id,m){
     const c=productionMonths.get(m)?.find(x=>x.id===id);
-    return c?{result:c.value,goal:c.goal,met:c.ratio===null?null:c.ratio>=100}:null;
+    return c?{result:c.value,goal:c.goal,ratio:c.ratio,contribution:c.contribution,met:c.ratio===null?null:c.ratio>=100}:null;
   }
   const comparison=axes.map(([label],axis)=>{
     const members=applicable.filter(i=>i.axis===axis);
@@ -194,7 +198,7 @@ function detail(id){
   if(id==='producao'){
     const {components}=production(state,unit,month);
     content+=table(['Componente','Meta','Realizado','Cumprimento','Contribuição'],components.map(c=>row([
-      esc(c.name),fmt(c.goal),fmt(c.value),fmt(c.ratio,'%'),c.ratio===null?'—':fmt(Math.min(100,c.ratio)/components.length)+' p.p.'
+      esc(c.name),fmt(c.goal),fmt(c.value),fmt(c.ratio,'%'),formatContribution(c.contribution)
     ])).join(''));
   }
   const series=months.map(m=>activeIndicators(state,unit,m).some(x=>x.id===id)?evaluation(state,unit,m,id):null);

@@ -81,7 +81,9 @@ export function production(s,u,m){
   });
   const result=components.length&&components.every(c=>c.ratio!==null)
     ?components.reduce((sum,c)=>sum+Math.min(100,c.ratio),0)/components.length:null;
-  return {components,result};
+  return {components:components.map(c=>({
+    ...c,contribution:result===null?null:Math.min(100,c.ratio)/components.length
+  })),result};
 }
 export function evaluation(s,u,m,id){
   const item=getIndicators(s).find(x=>x.id===id), row=entry(s,u,m,id),goal=target(s,u,m,id);
