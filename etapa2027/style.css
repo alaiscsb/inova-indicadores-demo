@@ -196,3 +196,7 @@ body.is-monthly-matrix .layout main{padding-block:8px}
   .is-monthly-matrix #sidebar{padding-block:7px}
   .is-monthly-matrix #sidebar nav button{padding-block:5px}
 }
+
+.matrix-value{cursor:help}
+.matrix-value:focus-visible{outline:2px solid #a72471;outline-offset:2px}
+.matrix-tooltip{position:fixed;z-index:10;pointer-events:none;background:#222940;color:#fff;border-radius:7px;padding:7px 10px;font-size:.85rem;line-height:1.4;white-space:pre-line;box-shadow:0 3px 12px #1114}

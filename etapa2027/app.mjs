@@ -389,6 +389,11 @@ function historyView(){
     periods.map(m=>'<th scope="col"'+(m===month?' class="history-selected" aria-current="date"':'')+'>'+esc(period(m).replace(' de ','/'))+'</th>').join('')+
     '</tr></thead>'+rows+'<tfoot><tr><th scope="row"><span aria-hidden="true">★</span> Nota final</th>'+final+'</tr></tfoot></table></div></section>';
 }
+function matrixValue(value,goal,measure,score){
+  const details='Meta: '+(goal==null?'Sem meta definida':fmt(goal,measure))+' | '+score;
+  return '<span class="matrix-value" tabindex="0" data-matrix-tooltip="'+esc(details)+'">'+
+    esc(fmt(value,measure))+'<span class="matrix-sr">. '+esc(details)+'</span></span>';
+}
 function monthlyMatrix(){
   const active=new Map(months.map(m=>[m,new Set(activeIndicators(state,unit,m).map(i=>i.id))]));
   const indicators=getIndicators(state).filter(i=>months.some(m=>active.get(m).has(i.id)));
@@ -402,7 +407,8 @@ function monthlyMatrix(){
       const result=productionByMonth.get(m)?.find(item=>item.id===c.id);
       if(!result)return cell(m,'—');
       const status=result.value==='NA'?'matrix-exempt':result.ratio===null?'':result.ratio>=100?'matrix-met':'matrix-missed';
-      return cell(m,esc(fmt(result.value,result.measure)),status);
+      const contribution=result.contribution==null?'—':formatContribution(result.contribution);
+      return cell(m,matrixValue(result.value,result.goal,result.measure,'Contribuição: '+contribution),status);
     }).join('');
     return '<tr><th scope="row">'+action(c.name,'matrix-detail',c.id)+'</th>'+values+'</tr>';
   }).join('');
@@ -412,7 +418,7 @@ function monthlyMatrix(){
       const e=evaluation(state,unit,m,i.id);
       const status=e.result==='NA'?'matrix-exempt':e.points===null?'':e.points>0?'matrix-met':'matrix-missed';
       const label=status==='matrix-met'?'Meta atingida':status==='matrix-missed'?'Meta não atingida':'';
-      return cell(m,(label?'<span class="matrix-sr">'+label+'. </span>':'')+esc(fmt(e.result,i.measure)),status);
+      return cell(m,(label?'<span class="matrix-sr">'+label+'. </span>':'')+matrixValue(e.result,e.goal,i.measure,'Pontuação: '+(e.points==null?'Sem pontuação':fmt(e.points)+' / '+fmt(i.weight)+' pts')),status);
     }).join('');
     const name=action(i.name,'matrix-detail',i.id);
     if(i.id==='producao'&&components.size){
@@ -605,6 +611,32 @@ document.addEventListener('submit',e=>{
     if(kind==='compliance')commit(s=>saveCompliance(s,unit,month,id,data.status,data.evidence.trim()),'Conformidade registrada.');
   }catch(err){if(kind==='login')$('login-status').textContent=err.message;else message(err.message,true);}
 });
+let matrixTooltip;
+function showMatrixTooltip(event){
+  const value=event.target.closest('[data-matrix-tooltip]');
+  if(!value)return;
+  if(!matrixTooltip){
+    matrixTooltip=document.createElement('div');
+    matrixTooltip.className='matrix-tooltip';
+    matrixTooltip.setAttribute('aria-hidden','true');
+    document.body.append(matrixTooltip);
+  }
+  matrixTooltip.textContent=value.dataset.matrixTooltip.replace(' | ','\n');
+  matrixTooltip.hidden=false;
+  const rect=value.getBoundingClientRect();
+  const width=matrixTooltip.offsetWidth,height=matrixTooltip.offsetHeight;
+  matrixTooltip.style.left=Math.max(6,Math.min(rect.left,innerWidth-width-6))+'px';
+  matrixTooltip.style.top=(rect.top>height+12?rect.top-height-6:rect.bottom+6)+'px';
+}
+function hideMatrixTooltip(){
+  if(matrixTooltip)matrixTooltip.hidden=true;
+}
+document.addEventListener('pointerover',showMatrixTooltip);
+document.addEventListener('focusin',showMatrixTooltip);
+document.addEventListener('pointerout',e=>{if(e.target.closest('[data-matrix-tooltip]'))hideMatrixTooltip();});
+document.addEventListener('focusout',e=>{if(e.target.closest('[data-matrix-tooltip]'))hideMatrixTooltip();});
+document.addEventListener('scroll',hideMatrixTooltip,true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideMatrixTooltip();});
 document.addEventListener('click',e=>{
   const b=e.target.closest('[data-action]');
   if(!b)return;
