@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {conformity,units,months} from './catalog.mjs';
-import {demo} from './demo.mjs';
+import {demo,refreshDemoProduction} from './demo.mjs';
 import {activeComponents,activeIndicators,addComponent,configure,emptyState,entry,evaluation,production,review,setEntry,target,totals,changeCompetence,competenceState,reviseComponent,saveCompliance,scoreLevel,getIndicators} from './domain.mjs';
 
 const change=(s,u,id,from,to,goal,enabled=true)=>configure(s,u,id,{from,to,goal,enabled,reason:'Revisão de teste'});
@@ -77,7 +77,7 @@ test('meses fechados bloqueiam mudanças e reabertura exige justificativa',()=>{
 test('revisão de componente preserva a descrição anterior',()=>{
   const s=demo(),u='CREFES';
   reviseComponent(s,u,'prod-cr-consultas',{from:months[2],to:months[5],name:'Consultas revisadas',measure:'atendimentos',reason:'Teste'});
-  assert.equal(activeComponents(s,u,months[1])[0].name,'Consultas ambulatoriais');
+  assert.equal(activeComponents(s,u,months[1])[0].name,'Consultas médicas e não médicas');
   assert.equal(activeComponents(s,u,months[2])[0].name,'Consultas revisadas');
 });
 
@@ -103,4 +103,19 @@ test('R3 desconta 5 por item e aceita exceções com evidência',()=>{
   saveCompliance(s,u,m,conformity[2],'Não cumpriu','Referência');
   assert.equal(totals(s,u,m,conformity).discount,15);
   assert.throws(()=>saveCompliance(s,u,m,conformity[2],'Reaberto para ajuste','Referência'));
+});
+
+test('atualiza componentes da demonstração e preserva unidade com produção editada',()=>{
+  const prior=demo();
+  delete prior.productionRevision;
+  for(const u of ['CREFES','HABF']){
+    const ids=u==='CREFES'?['prod-cr-consultas','prod-cr-sessoes']:['prod-ha-cirurgias','prod-ha-sadt'];
+    prior.components[u]=ids.map(id=>({id,name:id,measure:'procedimentos',from:months[0],to:months.at(-1)}));
+  }
+  prior.audit.push({unit:'HABF',item:'prod-ha-cirurgias'});
+  const updated=refreshDemoProduction(prior);
+  assert.equal(updated.components.CREFES.length,5);
+  assert.deepEqual(updated.components.CREFES.slice(0,2).map(c=>c.name),['Consultas médicas e não médicas','Consultas em reabilitação']);
+  assert.deepEqual(updated.components.HABF,prior.components.HABF);
+  assert.strictEqual(refreshDemoProduction(updated),updated);
 });

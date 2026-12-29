@@ -1,6 +1,6 @@
 import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=r3-labels';
 import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=r3-labels';
-import {demo} from './demo.mjs?v=r3-labels';
+import {demo,refreshDemoProduction} from './demo.mjs?v=r3-producao';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
 const $=id=>document.getElementById(id);
@@ -19,7 +19,7 @@ const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-r3';
 const feedback=$('feedback');
 let state, storageWarning='';
-try {const saved=JSON.parse(localStorage.getItem(storageKey));state=saved??demo(JSON.parse(localStorage.getItem('inova2027-etapa1')));}
+try {const saved=JSON.parse(localStorage.getItem(storageKey));state=saved?refreshDemoProduction(saved):demo(JSON.parse(localStorage.getItem('inova2027-etapa1')));}
 catch {state=demo();storageWarning='Não foi possível recuperar os dados locais. O exemplo foi aberto em memória.';}
 let unit='CREFES',month='2027-03',view=globalThis.location?.hash==='#ranking'?'ranking':'history',configId='giro',dashId='',profile=null,projection=false,componentEdit='',editingAccount='',dashMode='all';
 try {profile=accounts(state).find(a=>a.id===sessionStorage.getItem('inova2027-session'))??null;} catch {}
@@ -395,7 +395,9 @@ function historyView(){
       const expand=expandable&&i.id==='producao';
       const indicatorLabel=['medicamentos-criticos','materiais-criticos'].includes(i.id)
         ?esc(i.name).replace(' - ',' -<br>')
-        :esc(i.name);
+        :['metas-contratualizadas','metas-qualidade'].includes(i.id)
+          ?esc(i.name).replace(/ (não pontuadas|pontuadas)$/,'<br>$1')
+          :esc(i.name);
       const name=expand?productionToggle('production-history',i.name):
         '<button class="link" type="button" data-action="detail" data-id="'+esc(i.id)+'">'+indicatorLabel+'</button>';
       const axisCell=index===0?'<th scope="rowgroup" rowspan="'+count+'" class="matrix-axis matrix-axis-'+axis+'">'+esc(label)+'</th>':'';
