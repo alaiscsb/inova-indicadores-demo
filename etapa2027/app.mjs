@@ -1,5 +1,5 @@
 import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=r3';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreLevel} from './domain.mjs?v=r3';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=r3-notas';
 import {demo} from './demo.mjs?v=r3';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
@@ -122,7 +122,7 @@ function scoreCard(){
   const metric=(label,value,icon,style='',axis=null)=>'<div class="metric '+style+'"><label><span aria-hidden="true">'+icon+'</span> '+esc(label)+'</label>'+
     (axis===null?'<b>'+esc(value)+'</b>':'<button type="button" data-action="score-detail" data-id="'+axis+'"><b>'+esc(value)+'</b></button>')+'</div>';
   return '<div class="score-strip">'+metric('Nota bruta',fmt(t.base)+' / 100','▤')+metric('Conformidade',t.base===null?'—':String(t.discount?-t.discount:0),'✓')+
-    metric(t.ready?'Nota final · '+scoreLevel(t.final):'Nota parcial',fmt(t.final)+' / 100','★','score-primary','')+
+    metric(t.ready?'Nota final · '+scoreLevel(t.final):'Nota parcial',fmt(t.final)+' / 100','★','score-primary'+(t.ready?' score-band-'+scoreBand(t.final).id:''),'')+
     axes.map(([label,max],i)=>metric(label,(t.scored?fmt(t.scores[i]):'—')+' / '+max,['◈','✚','▦','◉'][i],'score-axis axis-'+i,i)).join('')+'</div>';
 }
 function reportView(edit){
@@ -285,8 +285,19 @@ function monthlyStandings(competence){
     return {...row,position:row.ready?position:null};
   });
 }
-function scoreMark(value,suffix='',formatValue=fmt){
-  return value===null?'—':'<strong class="'+(value<70?'score-below':'score-value')+'" title="'+scoreLevel(value)+'">'+esc(formatValue(value)+suffix)+'</strong>';
+function scoreMark(value,suffix='',formatValue=fmt,complete=true){
+  if(value==null)return '—';
+  const band=complete?scoreBand(value):null;
+  const cls=band?'score-band-'+band.id:'score-partial';
+  return '<strong class="score-mark '+cls+'" title="'+(band?.label??'Nota parcial')+'">'+
+    esc(formatValue(value)+suffix)+'<span class="matrix-sr">. '+(band?.label??'Nota parcial')+'</span></strong>';
+}
+function scoreLegend(){
+  const levels=scoreBands.map(({id,label,min},index)=>{
+    const range=index===0?'90 a 100':min===0?'Abaixo de 60':min+' a <'+scoreBands[index-1].min;
+    return '<li class="score-band-'+id+'"><strong>'+label+'</strong> <span>'+esc(range)+'</span></li>';
+  }).join('');
+  return '<aside class="score-legend" aria-label="Legenda da nota final"><strong>Faixas da nota final</strong><ul>'+levels+'</ul></aside>';
 }
 function ranking(){
   const scoped=unitScope(profile,getUnits(state));
@@ -304,7 +315,7 @@ function ranking(){
   }).filter(r=>permitted.has(r.id));
   const unitLabel=(id,name)=>'<strong class="rank-unit-code">'+esc(id)+'</strong><span class="rank-unit-name">'+esc(name)+'</span>';
   const cell=r=>r?.ready?'<span class="rank-cell"><span class="rank-place">'+r.position+'º</span>'+scoreMark(r.final,' pts')+'</span>'
-    :r?.final!==null&&r?.final!==undefined?'<span class="rank-cell">'+scoreMark(r.final,' pts')+'<small>Parcial</small></span>'
+    :r?.final!==null&&r?.final!==undefined?'<span class="rank-cell">'+scoreMark(r.final,' pts',fmt,false)+'<small>Parcial</small></span>'
     :'<span class="rank-missing" aria-label="Sem pontuação">—</span>';
   const matrix=overall.map(({id,name})=>'<tr><th scope="row">'+unitLabel(id,name)+'</th>'+
     annual.map(rs=>td(cell(rs.find(r=>r.id===id)))).join('')+'</tr>').join('');
@@ -314,8 +325,7 @@ function ranking(){
       r.position===null?'—':'<strong class="rank-place">'+r.position+'º</strong>',unitLabel(r.id,r.name),scoreMark(r.mean,' pts',value=>annualMeanFormat.format(value)),r.count
     ])).join(''))+'</section>'+
     '<section class="card rank-card rank-matrix"><h3>Notas por mês</h3>'+
-    table(['Unidade',...months.map(m=>period(m).split(' ')[0])],matrix)+
-    '<p class="rank-note"><span class="score-value">≥ 70 pontos</span><span class="score-below">&lt; 70 pontos</span><span>— Sem nota</span></p></section>';
+    table(['Unidade',...months.map(m=>period(m).split(' ')[0])],matrix)+'</section>';
 }
 function adminView(){
   const existing=accounts(state).find(a=>a.id===editingAccount&&a.id!=='admin');
@@ -386,7 +396,7 @@ function historyView(){
   }
   const final=periods.map(m=>{
     const t=totals(state,unit,m,conformity);
-    return monthCell(m,scoreMark(t.final)+(t.final!==null&&!t.ready?'<small>Parcial</small>':''));
+    return monthCell(m,scoreMark(t.final,'',fmt,t.ready)+(t.final!==null&&!t.ready?'<small>Parcial</small>':''));
   }).join('');
   return '<section class="card rank-card rank-matrix history-grid"><div class="toolbar"><h3><span aria-hidden="true">▤</span> Histórico mensal</h3><p class="muted"><span aria-hidden="true">↔</span> Deslize para ver os meses</p></div>'+
     '<div class="tablewrap history-scroll" tabindex="0" aria-label="Histórico mensal"><table><thead><tr><th scope="col">Indicador</th>'+
@@ -455,7 +465,7 @@ function monthlyMatrix(){
     complianceSummary+'</tr>'+complianceRows+'</tbody>';
   const totalsRow=months.map(m=>{
     const t=totals(state,unit,m,conformity);
-    return cell(m,scoreMark(t.final)+(t.final!==null&&!t.ready?' <abbr title="Nota parcial">P</abbr>':''));
+    return cell(m,scoreMark(t.final,'',fmt,t.ready)+(t.final!==null&&!t.ready?' <abbr title="Nota parcial">P</abbr>':''));
   }).join('');
   return '<section class="matrix-panel"><div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses da matriz" hidden><div aria-hidden="true"></div></div><div class="matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><colgroup><col class="matrix-axis-column"><col class="matrix-indicator-column"><col class="matrix-month-column" span="12"></colgroup><thead><tr><th scope="col">Eixo</th><th scope="col">Indicador</th>'+
     header+'</tr></thead>'+(rows||'<tbody><tr><td colspan="14">Sem indicadores configurados para a unidade.</td></tr></tbody>')+
@@ -530,7 +540,7 @@ function scoreExplanation(axis){
   const scoped=activeIndicators(state,unit,month).filter(i=>axis===''||i.axis===Number(axis));
   $('detail').innerHTML='<button type="button" class="right" data-action="close">Fechar</button><h2>'+esc(axis===''?'Composição da nota':axes[Number(axis)]?.[0])+'</h2>'+
     table(['Indicador','Meta','Realizado','Pontos'],scoped.map(i=>{const e=evaluation(state,unit,month,i.id);return row([esc(i.name),fmt(e.goal,i.measure),fmt(e.result,i.measure),fmt(e.points)]);}).join(''))+
-    (axis===''?'<p>Nota bruta '+fmt(t.base)+' · Desconto '+fmt(t.discount)+' · Nota final '+fmt(t.final)+'</p>'+complianceView(false):'');
+    (axis===''?'<p>Nota bruta '+fmt(t.base)+' · Desconto '+fmt(t.discount)+' · '+(t.ready?'Nota final ':'Nota parcial ')+scoreMark(t.final,'',fmt,t.ready)+'</p>'+complianceView(false):'');
   $('detail').showModal();
 }
 function viewAllowed(id){
@@ -574,7 +584,7 @@ function render(){
   const blocked=status==='Fechada'&&['launch','config','production'].includes(view)||
     status!=='Aberta'&&profile.role==='qualidade'&&['config','production'].includes(view);
   $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
-    (showScope?contextControls(scoped):'')+'</div>'+statusControls+
+    (showScope?contextControls(scoped):'')+'</div>'+scoreLegend()+statusControls+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','meeting')+'</section>':
     {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
   syncMatrixScroll();

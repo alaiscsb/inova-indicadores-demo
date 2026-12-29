@@ -130,13 +130,18 @@ export function saveCompliance(s,u,m,id,status,evidence){
   s.compliance[k]=after;
   audit(s,u,m,id,'Conformidade',before,after);
 }
+export const scoreBands=[
+  {min:90,id:'excellent',label:'Excelente'},
+  {min:80,id:'good',label:'Bom'},
+  {min:70,id:'satisfactory',label:'Satisfatório'},
+  {min:60,id:'unsatisfactory',label:'Insatisfatório'},
+  {min:0,id:'critical',label:'Crítico'}
+];
+export function scoreBand(value){
+  return value==null?undefined:scoreBands.find(band=>value>=band.min);
+}
 export function scoreLevel(value){
-  if(value==null)return '';
-  if(value>=90)return 'Excelente';
-  if(value>=80)return 'Bom';
-  if(value>=70)return 'Satisfatório';
-  if(value>=60)return 'Insatisfatório';
-  return 'Crítico';
+  return scoreBand(value)?.label??'';
 }
 export function totals(s,u,m,conformity){
   const scores=axes.map(()=>0);

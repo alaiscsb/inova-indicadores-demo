@@ -233,3 +233,16 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 @media(max-width:1020px){
   .monthly-matrix thead th:first-child,.monthly-matrix .matrix-axis,.monthly-matrix thead th:nth-child(2),.monthly-matrix .matrix-indicator{position:static}
 }
+
+/* Faixas da nota final, distintas das cores de cumprimento dos indicadores. */
+.score-band-excellent{--score-bg:#ccebd8;--score-ink:#105739}
+.score-band-good{--score-bg:#dceafa;--score-ink:#204a80}
+.score-band-satisfactory{--score-bg:#fff1bd;--score-ink:#644a08}
+.score-band-unsatisfactory{--score-bg:#ffe2c7;--score-ink:#833a12}
+.score-band-critical{--score-bg:#f8d9e2;--score-ink:#8f2344}
+.score-partial{--score-bg:#edf0f5;--score-ink:#49546b}
+.score-mark,.score-legend li{background:var(--score-bg);color:var(--score-ink);border-radius:4px;padding:2px 6px;white-space:nowrap}
+.score-strip .score-primary[class*="score-band-"]{background:var(--score-bg);color:var(--score-ink)}
+.score-strip .score-primary[class*="score-band-"] label,.score-strip .score-primary[class*="score-band-"] label span{color:var(--score-ink)}
+.score-legend{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin:0 0 8px;font-size:.76rem}
+.score-legend ul{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:0}
