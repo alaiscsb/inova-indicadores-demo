@@ -369,9 +369,10 @@ function historyView(){
   if(!indicators.length)return '<section class="card"><h3>Sem indicadores no histórico desta unidade</h3></section>';
   const monthCell=(m,html)=>'<td'+(m===month?' class="history-selected"':'')+'>'+html+'</td>';
   const resultCell=(result,goal,points,measure,met)=>{
-    const status=met===null?'—':met?'Cumpriu':'Não cumpriu';
-    return '<span class="history-cell '+(met===null?'':met?'ok':'bad')+'"><strong>'+fmt(result,measure)+'</strong><small>Meta '+fmt(goal,measure)+'</small>'+
-      (points===null?'':'<small>'+fmt(points)+' pts</small>')+'<small class="history-status"><span aria-hidden="true">'+(met===null?'':met?'✓ ':'✕ ')+'</span>'+status+'</small></span>';
+    const status=met===null?'Sem avaliação':met?'Cumpriu':'Não cumpriu';
+    const mark=met===null?'':'<span title="'+status+'"><span aria-hidden="true">'+(met?'✓':'✕')+'</span><span class="matrix-sr">'+status+'</span> </span>';
+    return '<span class="history-cell '+(met===null?'':met?'ok':'bad')+'"><strong>'+mark+fmt(result,measure)+'</strong>'+
+      '<small>Meta '+fmt(goal,measure)+(points===null?'':' · '+fmt(points)+' pts')+'</small></span>';
   };
   const componentRows=components.map(c=>{
     const display=activeComponents(state,unit,month).find(i=>i.id===c.id)??c;
@@ -386,7 +387,7 @@ function historyView(){
     const isProduction=i.id==='producao';
     const name=isProduction&&components.length
       ?productionToggle('production-history',i.name)
-      :'<span aria-hidden="true">'+['◈','✚','▦','◉'][i.axis]+'</span> '+esc(i.name);
+      :'<button class="link" type="button" data-action="detail" data-id="'+esc(i.id)+'">'+esc(i.name)+'</button>';
     rows+='<tbody><tr><th scope="row">'+name+'</th>'+periods.map(m=>{
       if(!activeIndicators(state,unit,m).some(x=>x.id===i.id))return monthCell(m,'—');
       const e=evaluation(state,unit,m,i.id);
@@ -399,7 +400,7 @@ function historyView(){
     return monthCell(m,scoreMark(t.final,'',fmt,t.ready)+(t.final!==null&&!t.ready?'<small>Parcial</small>':''));
   }).join('');
   return '<section class="card rank-card rank-matrix history-grid"><div class="toolbar"><h3><span aria-hidden="true">▤</span> Histórico mensal</h3><p class="muted"><span aria-hidden="true">↔</span> Deslize para ver os meses</p></div>'+
-    '<div class="tablewrap history-scroll" tabindex="0" aria-label="Histórico mensal"><table><thead><tr><th scope="col">Indicador</th>'+
+    '<div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses do histórico" hidden><div aria-hidden="true"></div></div><div class="tablewrap history-scroll matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Histórico mensal"><table><thead><tr><th scope="col">Indicador</th>'+
     periods.map(m=>'<th scope="col"'+(m===month?' class="history-selected" aria-current="date"':'')+'>'+esc(period(m).replace(' de ','/'))+'</th>').join('')+
     '</tr></thead>'+rows+'<tfoot><tr><th scope="row"><span aria-hidden="true">★</span> Nota final</th>'+final+'</tr></tfoot></table></div></section>';
 }
@@ -563,6 +564,7 @@ function render(){
   document.body.classList.toggle('projection',projection);
   document.body.classList.toggle('is-monthly-matrix',view==='matrix');
   document.body.classList.toggle('is-comparison',view==='meeting');
+  document.body.classList.toggle('is-detailed-history',view==='history');
   const modules=[
     ['Operação',[['launch','▤'],['config','⊞'],['review','✓'],['pending','◷'],['production','▦']]],
     ['Apresentação',[['meeting','◫'],['history','▤'],['matrix','▦'],['dashboard','▥'],['ranking','≡']]],
