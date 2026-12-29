@@ -400,7 +400,7 @@ function matrixDetails(name,m,goal,measure,score,status){
 function monthlyMatrix(){
   const active=new Map(months.map(m=>[m,new Set(activeIndicators(state,unit,m).map(i=>i.id))]));
   const catalog=getIndicators(state,unit);
-  const axisCell=axis=>'<th scope="rowgroup" rowspan="0" class="matrix-axis matrix-axis-'+axis+'">'+esc(axes[axis]?.[0]??'Conformidade')+'</th>';
+  const axisCell=(axis,count)=>'<th scope="rowgroup" rowspan="'+count+'" class="matrix-axis matrix-axis-'+axis+'">'+esc(axes[axis]?.[0]??'Conformidade')+'</th>';
   const indicatorCell=html=>'<th scope="row" class="matrix-indicator">'+html+'</th>';
   const subrow=(id,kind,html)=>'<tr data-matrix-subrow class="'+kind+'"'+(expandedProduction.has(id)?'':' hidden')+'>'+html+'</tr>';
   const header=months.map(m=>'<th scope="col"'+(m===month?' class="matrix-selected" aria-current="date"':'')+'>'+m.slice(5)+'/2027</th>').join('');
@@ -438,7 +438,8 @@ function monthlyMatrix(){
     const indicators=catalog.filter(i=>i.axis===axis&&months.some(m=>active.get(m).has(i.id)));
     if(!indicators.length)return '';
     const id=indicators.some(i=>i.id==='producao')&&components.size?' id="matrix-production" data-matrix-expandable':'';
-    return '<tbody'+id+'>'+indicators.map((i,index)=>indicatorRow(i,index===0?axisCell(axis):'')).join('')+'</tbody>';
+    const visibleRows=indicators.length+(id&&expandedProduction.has('matrix-production')?components.size:0);
+    return '<tbody'+id+'>'+indicators.map((i,index)=>indicatorRow(i,index===0?axisCell(axis,visibleRows):'')).join('')+'</tbody>';
   }).join('');
   const complianceRows=conformity.map(id=>subrow('matrix-compliance','matrix-compliance-item',indicatorCell(esc(id))+months.map(m=>{
     const status=state.compliance[key(unit,m,id)]?.status;
@@ -450,7 +451,7 @@ function monthlyMatrix(){
     const discount=totals(state,unit,m,conformity).discount;
     return cell(m,(discount?'−':'')+fmt(discount)+' pts');
   }).join('');
-  const complianceGroup='<tbody id="matrix-compliance" class="matrix-compliance" data-matrix-expandable><tr>'+axisCell(4)+indicatorCell(productionToggle('matrix-compliance','Conformidades'))+
+  const complianceGroup='<tbody id="matrix-compliance" class="matrix-compliance" data-matrix-expandable><tr>'+axisCell(4,1+(expandedProduction.has('matrix-compliance')?conformity.length:0))+indicatorCell(productionToggle('matrix-compliance','Conformidades'))+
     complianceSummary+'</tr>'+complianceRows+'</tbody>';
   const totalsRow=months.map(m=>{
     const t=totals(state,unit,m,conformity);
@@ -691,6 +692,7 @@ document.addEventListener('click',e=>{
       const target=$(id);
       if(target.hasAttribute('data-matrix-expandable')){
         target.querySelectorAll('[data-matrix-subrow]').forEach(row=>{row.hidden=!open;});
+        target.querySelector('.matrix-axis').rowSpan=target.querySelectorAll('tr:not([hidden])').length;
       }else{
         target.hidden=!open;
       }

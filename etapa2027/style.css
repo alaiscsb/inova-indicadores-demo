@@ -183,7 +183,7 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .monthly-matrix col.matrix-month-column{width:var(--month-column)}
 .monthly-matrix thead th:first-child,.monthly-matrix .matrix-axis{position:sticky;left:0;z-index:3;text-align:left}
 .monthly-matrix thead th:nth-child(2),.monthly-matrix .matrix-indicator{position:sticky;left:var(--axis-column);z-index:2;text-align:left}
-.monthly-matrix .matrix-axis{padding-inline:10px;white-space:normal;font-size:.82em;font-weight:750;vertical-align:middle;text-transform:none;letter-spacing:normal}
+.monthly-matrix .matrix-axis{padding-inline:10px;white-space:normal;font-size:.82em;font-weight:750;text-align:center;vertical-align:middle;text-transform:none;letter-spacing:normal}
 .monthly-matrix .matrix-axis-0{background:#dcebd5;color:#284b23}
 .monthly-matrix .matrix-axis-1{background:#dce6f5;color:#23487d}
 .monthly-matrix .matrix-axis-2{background:#fae5d8;color:#803b14}
