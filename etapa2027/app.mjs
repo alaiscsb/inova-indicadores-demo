@@ -399,7 +399,12 @@ function matrixDetails(name,m,goal,measure,score,status){
 }
 function monthlyMatrix(){
   const active=new Map(months.map(m=>[m,new Set(activeIndicators(state,unit,m).map(i=>i.id))]));
-  const indicators=getIndicators(state,unit).filter(i=>months.some(m=>active.get(m).has(i.id)));
+  const catalog=getIndicators(state,unit);
+  const indicators=axes.flatMap((_,axis)=>catalog.filter(i=>i.axis===axis&&months.some(m=>active.get(m).has(i.id))));
+  const axisCell=(axis,show=false)=>{
+    const label=axes[axis]?.[0]??'Conformidade';
+    return '<td class="matrix-axis matrix-axis-'+axis+'">'+(show?esc(label):'<span class="matrix-sr">'+esc(label)+'</span>')+'</td>';
+  };
   const header=months.map(m=>'<th scope="col"'+(m===month?' class="matrix-selected" aria-current="date"':'')+'>'+m.slice(5)+'/2027</th>').join('');
   const cell=(m,value,status='',details='')=>'<td class="'+status+(m===month?' matrix-selected':'')+'"'+
     (details?' tabindex="0" data-matrix-tooltip="'+esc(details)+'"':'')+'>'+value+
@@ -415,9 +420,10 @@ function monthlyMatrix(){
       const contribution=result.contribution==null?'—':formatContribution(result.contribution);
       return cell(m,esc(fmt(result.value,result.measure)),status,matrixDetails(result.name??c.name,m,result.goal,result.measure,'Contribuição: '+contribution,status));
     }).join('');
-    return '<tr><th scope="row">'+action(c.name,'matrix-detail',c.id)+'</th>'+values+'</tr>';
+    return '<tr>'+axisCell(1)+'<th scope="row">'+action(c.name,'matrix-detail',c.id)+'</th>'+values+'</tr>';
   }).join('');
-  const rows=indicators.map(i=>{
+  const rows=indicators.map((i,index)=>{
+    const axis=axisCell(i.axis,indicators[index-1]?.axis!==i.axis);
     const values=months.map(m=>{
       if(!active.get(m).has(i.id))return cell(m,'—');
       const e=evaluation(state,unit,m,i.id);
@@ -428,12 +434,12 @@ function monthlyMatrix(){
     const name=action(i.name,'matrix-detail',i.id);
     if(i.id==='producao'&&components.size){
       const toggle=productionToggle('matrix-production','Componentes de produção',true);
-      return '<tbody class="matrix-production"><tr><th scope="row"><div class="matrix-row-controls">'+toggle+name+'</div></th>'+values+'</tr></tbody>'+
+      return '<tbody class="matrix-production"><tr>'+axis+'<th scope="row"><div class="matrix-row-controls">'+toggle+name+'</div></th>'+values+'</tr></tbody>'+
         group('matrix-production',componentRows);
     }
-    return '<tbody><tr><th scope="row">'+name+'</th>'+values+'</tr></tbody>';
+    return '<tbody><tr>'+axis+'<th scope="row">'+name+'</th>'+values+'</tr></tbody>';
   }).join('');
-  const complianceRows=conformity.map(id=>'<tr><th scope="row">'+esc(id)+'</th>'+months.map(m=>{
+  const complianceRows=conformity.map(id=>'<tr>'+axisCell(4)+'<th scope="row">'+esc(id)+'</th>'+months.map(m=>{
     const status=state.compliance[key(unit,m,id)]?.status;
     const tone=status==='Cumpriu'?'matrix-met':['Não cumpriu',reopenedForAdjustment].includes(status)?'matrix-missed':['Não aplicável',...complianceExceptions].includes(status)?'matrix-exempt':'';
     return cell(m,esc(status??'—'),tone);
@@ -443,15 +449,15 @@ function monthlyMatrix(){
     const discount=totals(state,unit,m,conformity).discount;
     return cell(m,(discount?'−':'')+fmt(discount)+' pts');
   }).join('');
-  const complianceGroup='<tbody class="matrix-compliance"><tr><th scope="row">'+productionToggle('matrix-compliance','Conformidades')+'</th>'+
+  const complianceGroup='<tbody class="matrix-compliance"><tr>'+axisCell(4,true)+'<th scope="row">'+productionToggle('matrix-compliance','Conformidades')+'</th>'+
     complianceSummary+'</tr></tbody>'+group('matrix-compliance',complianceRows);
   const totalsRow=months.map(m=>{
     const t=totals(state,unit,m,conformity);
     return cell(m,scoreMark(t.final)+(t.final!==null&&!t.ready?' <abbr title="Nota parcial">P</abbr>':''));
   }).join('');
-  return '<section class="matrix-panel"><div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses da matriz" hidden><div aria-hidden="true"></div></div><div class="matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><colgroup><col class="matrix-indicator-column"><col class="matrix-month-column" span="12"></colgroup><thead><tr><th scope="col">Indicador</th>'+
-    header+'</tr></thead>'+(rows||'<tbody><tr><td colspan="13">Sem indicadores configurados para a unidade.</td></tr></tbody>')+
-    complianceGroup+'<tfoot><tr><th scope="row">Nota final</th>'+totalsRow+'</tr></tfoot></table></div>'+
+  return '<section class="matrix-panel"><div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses da matriz" hidden><div aria-hidden="true"></div></div><div class="matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><colgroup><col class="matrix-axis-column"><col class="matrix-indicator-column"><col class="matrix-month-column" span="12"></colgroup><thead><tr><th scope="col">Eixo</th><th scope="col">Indicador</th>'+
+    header+'</tr></thead>'+(rows||'<tbody><tr><td colspan="14">Sem indicadores configurados para a unidade.</td></tr></tbody>')+
+    complianceGroup+'<tfoot><tr><td class="matrix-axis"></td><th scope="row">Nota final</th>'+totalsRow+'</tr></tfoot></table></div>'+
     '<div class="matrix-footer"><div class="matrix-legend"><span class="matrix-met">Atingiu</span><span class="matrix-missed">Não atingiu</span><span class="matrix-exempt">Não aplicável</span><span>— Sem resultado</span><span>P Parcial</span></div></div></section>';
 }
 let matrixScrollObserver;
