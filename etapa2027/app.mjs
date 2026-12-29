@@ -444,7 +444,7 @@ function monthlyMatrix(){
   const axisCell=(axis,count)=>'<th scope="rowgroup" rowspan="'+count+'" class="matrix-axis matrix-axis-'+axis+'">'+esc(axes[axis]?.[0]??'Conformidade')+'</th>';
   const indicatorCell=html=>'<th scope="row" class="matrix-indicator">'+html+'</th>';
   const subrow=(id,kind,html)=>'<tr data-matrix-subrow class="'+kind+'"'+(expandedProduction.has(id)?'':' hidden')+'>'+html+'</tr>';
-  const header=months.map(m=>'<th scope="col"'+(m===month?' class="matrix-selected" aria-current="date"':'')+'>'+m.slice(5)+'/2027</th>').join('');
+  const header=months.map(m=>'<th scope="col"'+(m===month?' class="matrix-selected" aria-current="date"':'')+'>'+esc(period(m).replace(' de ','/'))+'</th>').join('');
   const cell=(m,value,status='',details='')=>'<td class="'+status+(m===month?' matrix-selected':'')+'"'+
     (details?' tabindex="0" data-matrix-tooltip="'+esc(details)+'"':'')+'>'+value+
     (details?'<span class="matrix-sr">. '+esc(details)+'</span>':'')+'</td>';
