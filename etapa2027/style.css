@@ -188,7 +188,7 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .monthly-matrix .matrix-axis-1,.history-grid .matrix-axis-1{background:#dce6f5;color:#23487d}
 .monthly-matrix .matrix-axis-2,.history-grid .matrix-axis-2{background:#fae5d8;color:#803b14}
 .monthly-matrix .matrix-axis-3,.history-grid .matrix-axis-3{background:#fff0bd;color:#5f4810}
-.monthly-matrix .matrix-axis-4{background:#f1e7f4;color:#63376c}
+.monthly-matrix .matrix-axis-4,.history-grid .matrix-axis-4{background:#f1e7f4;color:#63376c}
 .monthly-matrix tbody th{background:#f3f5f9;text-transform:none;letter-spacing:normal;font-size:inherit}
 .monthly-matrix tbody th button{display:block;padding:2px 0;border:0;border-radius:0;color:var(--inova-navy);background:none;text-align:left;white-space:normal;overflow-wrap:anywhere;max-width:calc(var(--indicator-column) - 2.5rem);font:inherit;font-weight:650}
 .monthly-matrix .matrix-row-controls{display:flex;align-items:center;gap:4px}
@@ -288,4 +288,15 @@ body.is-detailed-history .layout main{padding-block:8px}
 .history-grid :is(thead,tbody) th.matrix-axis,.history-grid tfoot td.matrix-axis{position:sticky;left:0;width:var(--history-axis-width);min-width:var(--history-axis-width);max-width:var(--history-axis-width);text-align:center;vertical-align:middle;white-space:normal;z-index:3}
 .history-grid tbody th.matrix-axis{text-transform:none;letter-spacing:normal;font-weight:750}
 .history-grid :is(thead,tbody,tfoot) th.history-indicator{position:sticky;left:var(--history-axis-width);text-align:left;min-width:clamp(200px,26vw,375px);z-index:2}
-@media(max-width:780px){.history-grid :is(thead,tbody,tfoot) :is(.matrix-axis,.history-indicator){position:static}}
+
+
+.history-grid{--history-indicator-width:clamp(132px,26vw,375px);--history-month-width:210px}
+.history-grid table{table-layout:fixed;width:calc(var(--history-axis-width) + var(--history-indicator-width) + var(--history-months) * var(--history-month-width))}
+.history-grid .history-axis-col{width:var(--history-axis-width)}
+.history-grid .history-indicator-col{width:var(--history-indicator-width)}
+.history-grid .history-month-col{width:var(--history-month-width)}
+.history-grid :is(thead,tbody,tfoot) th.history-indicator{width:var(--history-indicator-width);min-width:0;z-index:4}
+.history-grid :is(thead,tbody) th.matrix-axis,.history-grid tfoot td.matrix-axis{z-index:5}
+.history-grid tfoot td:not(.matrix-axis){position:static;overflow:hidden;vertical-align:middle}
+.history-grid tfoot .score-mark{display:inline-block;vertical-align:middle;line-height:1.12}
+@media(max-width:780px){.history-grid{--history-axis-width:86px}}

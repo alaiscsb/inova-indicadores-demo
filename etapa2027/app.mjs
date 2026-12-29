@@ -400,14 +400,34 @@ function historyView(){
     }).join('');
     return '<tbody'+(expandable?' id="production-history" data-matrix-expandable':'')+'>'+group+'</tbody>';
   }).join('');
+  const complianceId='history-compliance';
+  const complianceOpen=expandedProduction.has(complianceId);
+  const complianceRows=conformity.map(id=>'<tr class="history-compliance-item" data-matrix-subrow'+(complianceOpen?'':' hidden')+'><th class="history-indicator" scope="row">'+esc(id)+'</th>'+
+    periods.map(m=>{
+      const {label,tone}=complianceResult(m,id);
+      return monthCell(m,'<span class="history-cell '+tone+'">'+esc(label)+'</span>');
+    }).join('')+'</tr>').join('');
+  const complianceGroup='<tbody id="'+complianceId+'" data-matrix-expandable><tr><th class="matrix-axis matrix-axis-4" scope="rowgroup" rowspan="'+(complianceOpen?1+conformity.length:1)+'">Conformidade</th>'+
+    '<th class="history-indicator" scope="row">'+productionToggle(complianceId,'Conformidades')+'</th>'+
+    periods.map(m=>monthCell(m,complianceDiscount(m))).join('')+'</tr>'+complianceRows+'</tbody>';
   const final=periods.map(m=>{
     const t=totals(state,unit,m,conformity);
     return monthCell(m,scoreMark(t.final,'',fmt,t.ready)+(t.final!==null&&!t.ready?'<small>Parcial</small>':''));
   }).join('');
-  return '<section class="card rank-card rank-matrix history-grid"><div class="toolbar"><h3><span aria-hidden="true">▤</span> Histórico mensal</h3><p class="muted"><span aria-hidden="true">↔</span> Deslize para ver os meses</p></div>'+
-    '<div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses do histórico" hidden><div aria-hidden="true"></div></div><div class="tablewrap history-scroll matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Histórico mensal"><table><thead><tr><th class="matrix-axis" scope="col">Eixo</th><th class="history-indicator" scope="col">Indicador</th>'+
+  return '<section class="card rank-card rank-matrix history-grid" style="--history-months:'+periods.length+'">'+
+    '<div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses do histórico" hidden><div aria-hidden="true"></div></div><div class="tablewrap history-scroll matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Histórico mensal"><table><colgroup><col class="history-axis-col"><col class="history-indicator-col"><col class="history-month-col" span="'+periods.length+'"></colgroup><thead><tr><th class="matrix-axis" scope="col">Eixo</th><th class="history-indicator" scope="col">Indicador</th>'+
     periods.map(m=>'<th scope="col"'+(m===month?' class="history-selected" aria-current="date"':'')+'>'+esc(period(m).replace(' de ','/'))+'</th>').join('')+
-    '</tr></thead>'+rows+'<tfoot><tr><td class="matrix-axis"></td><th class="history-indicator" scope="row"><span aria-hidden="true">★</span> Nota final</th>'+final+'</tr></tfoot></table></div></section>';
+    '</tr></thead>'+rows+complianceGroup+'<tfoot><tr><td class="matrix-axis"></td><th class="history-indicator" scope="row"><span aria-hidden="true">★</span> Nota final</th>'+final+'</tr></tfoot></table></div></section>';
+}
+function complianceResult(m,id){
+  const status=state.compliance[key(unit,m,id)]?.status;
+  const tone=status==='Cumpriu'?'matrix-met':['Não cumpriu',reopenedForAdjustment].includes(status)?'matrix-missed':['Não aplicável',...complianceExceptions].includes(status)?'matrix-exempt':'';
+  return {label:status??'—',tone};
+}
+function complianceDiscount(m){
+  if(!conformity.some(id=>state.compliance[key(unit,m,id)]))return '—';
+  const discount=totals(state,unit,m,conformity).discount;
+  return (discount?'−':'')+fmt(discount)+' pts';
 }
 function matrixDetails(name,m,goal,measure,score,status){
   const outcome={ 'matrix-met':'Meta atingida','matrix-missed':'Meta não atingida','matrix-exempt':'Não aplicável' };
@@ -458,15 +478,10 @@ function monthlyMatrix(){
     return '<tbody'+id+'>'+indicators.map((i,index)=>indicatorRow(i,index===0?axisCell(axis,visibleRows):'')).join('')+'</tbody>';
   }).join('');
   const complianceRows=conformity.map(id=>subrow('matrix-compliance','matrix-compliance-item',indicatorCell(esc(id))+months.map(m=>{
-    const status=state.compliance[key(unit,m,id)]?.status;
-    const tone=status==='Cumpriu'?'matrix-met':['Não cumpriu',reopenedForAdjustment].includes(status)?'matrix-missed':['Não aplicável',...complianceExceptions].includes(status)?'matrix-exempt':'';
-    return cell(m,esc(status??'—'),tone);
+    const {label,tone}=complianceResult(m,id);
+    return cell(m,esc(label),tone);
   }).join(''))).join('');
-  const complianceSummary=months.map(m=>{
-    if(!conformity.some(id=>state.compliance[key(unit,m,id)]))return cell(m,'—');
-    const discount=totals(state,unit,m,conformity).discount;
-    return cell(m,(discount?'−':'')+fmt(discount)+' pts');
-  }).join('');
+  const complianceSummary=months.map(m=>cell(m,complianceDiscount(m))).join('');
   const complianceGroup='<tbody id="matrix-compliance" class="matrix-compliance" data-matrix-expandable><tr>'+axisCell(4,1+(expandedProduction.has('matrix-compliance')?conformity.length:0))+indicatorCell(productionToggle('matrix-compliance','Conformidades'))+
     complianceSummary+'</tr>'+complianceRows+'</tbody>';
   const totalsRow=months.map(m=>{
