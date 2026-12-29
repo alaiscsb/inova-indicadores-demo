@@ -317,16 +317,20 @@ function ranking(){
   const cell=r=>r?.ready?'<span class="rank-cell"><span class="rank-place">'+r.position+'º</span>'+scoreMark(r.final,' pts')+'</span>'
     :r?.final!==null&&r?.final!==undefined?'<span class="rank-cell">'+scoreMark(r.final,' pts',fmt,false)+'<small>Parcial</small></span>'
     :'<span class="rank-missing" aria-label="Sem pontuação">—</span>';
-  const matrix=overall.map(({id,name})=>'<tr><th scope="row">'+unitLabel(id,name)+'</th>'+
+  const matrix=overall.map(({id,name,position,mean,count})=>'<tr><th scope="row">'+unitLabel(id,name)+'</th>'+
+    '<td class="rank-year-cell">'+(position===null?'—':'<strong>'+position+'º</strong>')+'</td>'+
+    '<td class="rank-year-cell">'+scoreMark(mean,'',value=>annualMeanFormat.format(value))+'</td>'+
+    '<td class="rank-year-cell">'+count+'</td>'+
     annual.map(rs=>td(cell(rs.find(r=>r.id===id)))).join('')+'</tr>').join('');
-  return '<section class="card rank-card rank-overall"><div class="toolbar"><h2>Classificação anual</h2><span class="rank-year">2027</span></div>'+
-    '<p class="muted">Média das notas finais das competências completas. Meses parciais e meses sem nota ficam fora da média.</p>'+
-    table(['Posição','Unidade','Média','Meses avaliados'],overall.map(r=>row([
-      r.position===null?'—':'<strong class="rank-place">'+r.position+'º</strong>',unitLabel(r.id,r.name),scoreMark(r.mean,' pts',value=>annualMeanFormat.format(value)),r.count
-    ])).join(''))+'</section>'+
-    '<section class="card rank-card rank-matrix"><h3>Notas por mês</h3>'+
-    table(['Unidade',...months.map(m=>period(m).split(' ')[0])],matrix)+'</section>';
+  const headings=months.map(m=>'<th scope="col">'+esc(period(m).split(' ')[0])+'</th>').join('');
+  return '<section class="card rank-card ranking-combined"><div class="tablewrap" tabindex="0" aria-label="Classificação anual e notas por mês"><table>'+
+    '<thead><tr><th class="rank-fixed-unit" rowspan="2" scope="col">Unidade</th><th colspan="3" scope="colgroup">Classificação anual</th>'+
+    '<th colspan="'+months.length+'" scope="colgroup">Notas por mês</th></tr>'+
+    '<tr><th scope="col">Posição</th><th scope="col">Média</th><th scope="col">Meses avaliados</th>'+headings+'</tr></thead>'+
+    '<tbody>'+matrix+'</tbody></table></div>'+
+    '<p class="muted ranking-average-note">A média anual considera as competências completas.</p></section>';
 }
+
 function adminView(){
   const existing=accounts(state).find(a=>a.id===editingAccount&&a.id!=='admin');
   return '<section class="card"><h3>Usuários e permissões</h3>'+

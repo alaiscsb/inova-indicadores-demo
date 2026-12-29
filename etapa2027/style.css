@@ -300,3 +300,14 @@ body.is-detailed-history .layout main{padding-block:8px}
 .history-grid tfoot td:not(.matrix-axis){position:static;overflow:hidden;vertical-align:middle}
 .history-grid tfoot .score-mark{display:inline-block;vertical-align:middle;line-height:1.12}
 @media(max-width:780px){.history-grid{--history-axis-width:86px}}
+
+.ranking-combined{padding:6px 8px;margin-top:6px}
+.ranking-combined .tablewrap{max-height:none;scrollbar-gutter:auto}
+.ranking-combined :is(th,td){padding:5px 6px;line-height:1.15}
+.ranking-combined thead th{position:static;white-space:nowrap}
+.ranking-combined thead tr:first-child th{background:var(--inova-navy);color:#fff}
+.ranking-combined thead .rank-fixed-unit,.ranking-combined tbody th{position:sticky;left:0;z-index:2;text-align:left;min-width:160px}
+.ranking-combined tbody th{background:#fff;text-transform:none;letter-spacing:normal}
+.ranking-combined .rank-year-cell{background:#f0f4fb}
+.ranking-combined .rank-cell{min-width:46px}
+.ranking-combined .ranking-average-note{margin:5px 2px 0}
