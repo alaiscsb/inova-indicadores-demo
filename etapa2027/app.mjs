@@ -67,13 +67,21 @@ function configureView(){
     <div class="monthgrid">${months.map(m=>`<div class="month ${m===month?'selected':''}">${period(m)}<b>${fmt(target(state,unit,m,item.id),item.measure)}</b><small>${(isComponent?activeComponents(state,unit,m):activeIndicators(state,unit,m)).some(x=>x.id===item.id)?'Aplicável':'Fora da configuração'}</small></div>`).join('')}</div></details>
     <section class="card"><div class="toolbar"><h3>Produção contratualizada</h3>${action('Configurar produção','view','production')}</div></section>`+auditView();
 }
+function auditValue(value,measure){
+  if(value&&Object.hasOwn(value,'goal')&&Object.hasOwn(value,'enabled')){
+    const goal=value.goal==null?'Sem meta definida':fmt(value.goal,measure);
+    return '<strong>Meta:</strong> '+esc(goal)+'<br><strong>Aplicável:</strong> '+(value.enabled?'Sim':'Não');
+  }
+  return '<pre>'+esc(JSON.stringify(value,null,2))+'</pre>';
+}
 function auditView(){
   const events=state.audit.filter(item=>item.unit===unit&&item.month===month);
   if(!events.length)return '';
+  const measures=new Map(refs().map(item=>[item.id,item.measure]));
   return '<details class="card audit"><summary>Histórico de alterações · '+events.length+'</summary>'+
     table(['Data e hora','Indicador','Ação','Antes','Depois','Justificativa'],events.map(e=>row([
       esc(new Date(e.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})),esc(itemName(e.item)),esc(e.action),
-      '<pre>'+esc(JSON.stringify(e.before,null,2))+'</pre>','<pre>'+esc(JSON.stringify(e.after,null,2))+'</pre>',esc(e.reason)
+      auditValue(e.before,measures.get(e.item)),auditValue(e.after,measures.get(e.item)),esc(e.reason)
     ])).join(''))+'</details>';
 }
 function complianceView(edit){
