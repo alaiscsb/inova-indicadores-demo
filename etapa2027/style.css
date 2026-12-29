@@ -171,9 +171,12 @@ body.projection .compare-value strong{font-size:1.17rem}
 body.is-monthly-matrix .layout main{padding-block:8px}
 .is-monthly-matrix .presentation-switch,.is-monthly-matrix .page-heading{margin-bottom:5px}
 .matrix-panel{min-width:0;background:#fff;border:1px solid var(--inova-line);border-radius:8px}
-.matrix-scroll{overflow-x:auto}
+.matrix-scroll{overflow-x:auto;scrollbar-color:#637ea9 #e8eef7;scrollbar-width:auto}
+.matrix-scroll::-webkit-scrollbar{height:15px}
+.matrix-scroll::-webkit-scrollbar-track{background:#e8eef7}
+.matrix-scroll::-webkit-scrollbar-thumb{background:#637ea9;border:2px solid #e8eef7;border-radius:8px}
 .monthly-matrix{width:100%;min-width:1410px;border-collapse:separate;border-spacing:0;font-size:clamp(13px,1vw,16px)}
-.monthly-matrix :is(th,td){padding:3px 6px;line-height:1.14;border-bottom:1px solid #dfe6ee;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.monthly-matrix :is(th,td){padding:4px 6px;line-height:1.14;border-bottom:1px solid #dfe6ee;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 .monthly-matrix thead th{background:var(--inova-navy);color:#fff}
 .monthly-matrix th:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:185px}
 .monthly-matrix tbody th{background:#f3f5f9;text-transform:none;letter-spacing:normal;font-size:inherit}
@@ -192,7 +195,7 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .matrix-legend{display:flex;flex-wrap:wrap;gap:4px;color:var(--inova-muted)}
 .matrix-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media(max-height:760px){
-  .monthly-matrix :is(th,td){padding-block:2px}
+  .monthly-matrix :is(th,td){padding-block:3px}
   .is-monthly-matrix #sidebar{padding-block:7px}
   .is-monthly-matrix #sidebar nav button{padding-block:5px}
 }
@@ -209,3 +212,7 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .monthly-matrix .matrix-compliance td,.monthly-matrix #matrix-compliance td:not(.matrix-met,.matrix-missed,.matrix-exempt){background:#faf5fb}
 .matrix-tooltip{max-width:calc(100vw - 12px);overflow-wrap:anywhere}
 .matrix-tooltip strong{color:#fff}
+
+.monthly-matrix #matrix-production :is(th,td){padding-block:6px}
+.monthly-matrix #matrix-production td.matrix-met{background:#c5e5ce;color:#145334}
+.monthly-matrix .matrix-production td.matrix-met{background:#addbbc;color:#10472b}
