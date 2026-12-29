@@ -13,7 +13,7 @@ const fmt=(value,unit='')=>typeof value==='number'
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
-const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Resultados da unidade'],['history','Histórico de indicadores'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
+const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Resultados da unidade'],['history','Histórico de indicadores'],['matrix','Resultados mensais'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-etapa1';
 const feedback=$('feedback');
@@ -389,6 +389,62 @@ function historyView(){
     periods.map(m=>'<th scope="col"'+(m===month?' class="history-selected" aria-current="date"':'')+'>'+esc(period(m).replace(' de ','/'))+'</th>').join('')+
     '</tr></thead>'+rows+'<tfoot><tr><th scope="row"><span aria-hidden="true">★</span> Nota final</th>'+final+'</tr></tfoot></table></div></section>';
 }
+function monthlyMatrix(){
+  const active=new Map(months.map(m=>[m,new Set(activeIndicators(state,unit,m).map(i=>i.id))]));
+  const indicators=getIndicators(state).filter(i=>months.some(m=>active.get(m).has(i.id)));
+  const header=months.map(m=>'<th scope="col"'+(m===month?' class="matrix-selected" aria-current="date"':'')+'>'+m.slice(5)+'/2027</th>').join('');
+  const cell=(m,value,status='')=>'<td class="'+status+(m===month?' matrix-selected':'')+'">'+value+'</td>';
+  const rows=indicators.map(i=>{
+    const values=months.map(m=>{
+      if(!active.get(m).has(i.id))return cell(m,'—');
+      const e=evaluation(state,unit,m,i.id);
+      const status=e.result==='NA'?'matrix-exempt':e.points===null?'':e.points>0?'matrix-met':'matrix-missed';
+      const label=status==='matrix-met'?'Meta atingida':status==='matrix-missed'?'Meta não atingida':'';
+      return cell(m,(label?'<span class="matrix-sr">'+label+'. </span>':'')+esc(fmt(e.result,i.measure)),status);
+    }).join('');
+    return '<tr><th scope="row">'+action(i.name,'matrix-detail',i.id)+'</th>'+values+'</tr>';
+  }).join('');
+  const totalsRow=months.map(m=>{
+    const t=totals(state,unit,m,conformity);
+    return cell(m,scoreMark(t.final)+(t.final!==null&&!t.ready?' <abbr title="Nota parcial">P</abbr>':''));
+  }).join('');
+  return '<section class="matrix-panel"><div class="matrix-scroll" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><thead><tr><th scope="col">Indicador</th>'+
+    header+'</tr></thead><tbody>'+(rows||'<tr><td colspan="13">Sem indicadores configurados para a unidade.</td></tr>')+
+    '</tbody><tfoot><tr><th scope="row">Nota final</th>'+totalsRow+'</tr></tfoot></table></div>'+
+    '<div class="matrix-footer"><div class="matrix-legend"><span class="matrix-met">Atingiu</span><span class="matrix-missed">Não atingiu</span><span class="matrix-exempt">Não aplicável</span><span>— Sem resultado</span><span>P Parcial</span></div>'+
+    action('▸ Conformidades','matrix-compliance')+'</div></section>';
+}
+function matrixDialog(title,content){
+  const dialog=$('detail');
+  dialog.innerHTML='<button type="button" class="right" data-action="close">Fechar</button><h2 id="matrix-dialog-title">'+esc(title)+'</h2><p>'+esc(unit)+' · 2027</p>'+content;
+  dialog.setAttribute('aria-labelledby','matrix-dialog-title');
+  dialog.showModal();
+}
+function matrixDetail(id){
+  const i=getIndicators(state).find(item=>item.id===id);
+  if(!i)return;
+  const enabled=m=>activeIndicators(state,unit,m).some(item=>item.id===id);
+  const values=months.map(m=>{
+    const e=enabled(m)?evaluation(state,unit,m,id):{};
+    return row([esc(period(m)),esc(fmt(e.goal,i.measure)),esc(fmt(e.result,i.measure)),fmt(e.points)]);
+  }).join('');
+  let components='';
+  if(id==='producao'){
+    const rows=months.filter(enabled).flatMap(m=>production(state,unit,m).components.map(c=>row([
+      esc(period(m)),esc(c.name),esc(fmt(c.goal,c.measure)),esc(fmt(c.value,c.measure)),fmt(c.ratio,'%'),formatContribution(c.contribution)
+    ]))).join('');
+    components='<h3>Componentes de produção</h3>'+(rows?table(['Competência','Componente','Meta','Realizado','Cumprimento','Contribuição'],rows):'<p>Sem componentes configurados.</p>');
+  }
+  matrixDialog(i.name,'<p><strong>Peso:</strong> '+fmt(i.weight)+' pontos</p>'+components+table(['Competência','Meta','Realizado','Pontos'],values));
+}
+function matrixCompliance(){
+  const rows=conformity.map(id=>'<tr><th scope="row">'+esc(id)+'</th>'+months.map(m=>{
+    const item=state.compliance[key(unit,m,id)];
+    return td(esc(item?.status??'Sem registro')+(item?.evidence?'<br><small>'+esc(item.evidence)+'</small>':''));
+  }).join('')+'</tr>').join('');
+  const discount=months.map(m=>td(fmt(totals(state,unit,m,conformity).discount)+' pts')).join('');
+  matrixDialog('Conformidades',table(['Item',...months.map(period)],rows+'<tr><th scope="row">Desconto</th>'+discount+'</tr>'));
+}
 function productionSetup(){
   const list=state.components[unit]??[];
   const changing=list.find(c=>c.id===componentEdit);
@@ -417,7 +473,7 @@ function scoreExplanation(axis){
   $('detail').showModal();
 }
 function viewAllowed(id){
-  return ['meeting','history','dashboard','ranking'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
+  return ['meeting','history','matrix','dashboard','ranking'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
     (id==='review'?allowed(profile,'review')||allowed(profile,'compliance'):allowed(profile,id));
 }
 function render(){
@@ -434,9 +490,10 @@ function render(){
   $('layout').classList.toggle('is-ranking',view==='ranking');
   document.body.classList.toggle('is-ranking',view==='ranking');
   document.body.classList.toggle('projection',projection);
+  document.body.classList.toggle('is-monthly-matrix',view==='matrix');
   const modules=[
     ['Operação',[['launch','▤'],['config','⊞'],['review','✓'],['pending','◷'],['production','▦']]],
-    ['Apresentação',[['meeting','◫'],['history','▤'],['dashboard','▥'],['ranking','≡']]],
+    ['Apresentação',[['meeting','◫'],['history','▤'],['matrix','▦'],['dashboard','▥'],['ranking','≡']]],
     ['Sistema',[['admin','⚙']]]
   ];
   const nameById=new Map(visible);
@@ -444,9 +501,9 @@ function render(){
     const links=items.filter(([id])=>nameById.has(id)).map(([id,icon])=>'<button type="button" data-action="view" data-id="'+id+'" class="'+(id===view?'active':'')+'"'+(id===view?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+esc(nameById.get(id))+'</button>').join('');
     return links?'<div class="nav-group"><p>'+group+'</p>'+links+'</div>':'';
   }).join('');
-  const presentation=['meeting','history','ranking'].includes(view);
+  const presentation=['meeting','history','matrix','ranking'].includes(view);
   const presentationTabs=presentation?'<div class="presentation-switch" aria-label="Apresentação">'+
-    [['meeting','Resultados da unidade'],['history','Histórico'],['ranking','Ranking']].map(([id,label])=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+label+'</button>').join('')+
+    [['meeting','Resultados da unidade'],['history','Histórico'],['matrix','Resultados mensais'],['ranking','Ranking']].map(([id,label])=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+label+'</button>').join('')+
     action(projection?'Sair da projeção':'Projetar','project')+'</div>':'';
   const status=competenceState(state,unit,month);
   const statusControls=view==='review'?'<div class="controls competence-controls">'+
@@ -458,7 +515,7 @@ function render(){
   $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(view==='ranking'?'Ranking institucional':views.find(([id])=>id===view)[1])+'</h1>'+
     (showScope?contextControls(scoped):'')+'</div>'+statusControls+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','meeting')+'</section>':
-    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
+    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
   if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
   if(view==='history'){
@@ -554,10 +611,12 @@ document.addEventListener('click',e=>{
       const reason=id==='Aberta'?prompt('Justificativa para reabrir a competência'):'';if(reason===null)return;
       commit(s=>changeCompetence(s,unit,month,id,reason,conformity),'Estado da competência atualizado.');
     }
-    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!['meeting','history','ranking'].includes(view))projection=false;message('');render();}}
+    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!['meeting','history','matrix','ranking'].includes(view))projection=false;message('');render();}}
     if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
+    if(op==='matrix-detail'&&view==='matrix')matrixDetail(id);
+    if(op==='matrix-compliance'&&view==='matrix')matrixCompliance();
     if(op==='detail')detail(id);
-    if(op==='close')$('detail').close();
+    if(op==='close'){$('detail').close();$('detail').removeAttribute('aria-labelledby');}
     if(op==='approve'&&allowed(profile,'review'))commit(s=>review(s,unit,month,id,'Aprovado'),'Resultado aprovado.');
     if(op==='return'&&allowed(profile,'review')){
       const reason=prompt('Motivo da devolução');

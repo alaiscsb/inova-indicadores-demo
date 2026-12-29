@@ -166,3 +166,29 @@ body.projection .compare-value strong{font-size:1.17rem}
 .unit-comparison .comparison-component th span{color:#a62869;margin-right:.25rem}
 .unit-comparison .comparison-component td{background:#fafbfe}
 .unit-comparison .comparison-component td:nth-child(2){background:#edf2fc}
+
+/* A matriz mantém o resumo compacto e deixa os detalhes no diálogo. */
+body.is-monthly-matrix .layout main{padding-block:8px}
+.is-monthly-matrix .presentation-switch,.is-monthly-matrix .page-heading{margin-bottom:5px}
+.matrix-panel{min-width:0;background:#fff;border:1px solid var(--inova-line);border-radius:8px}
+.matrix-scroll{overflow-x:auto}
+.monthly-matrix{width:100%;min-width:1230px;border-collapse:separate;border-spacing:0;font-size:clamp(11px,.85vw,14px)}
+.monthly-matrix :is(th,td){padding:3px 6px;line-height:1.14;border-bottom:1px solid #dfe6ee;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.monthly-matrix thead th{background:var(--inova-navy);color:#fff}
+.monthly-matrix th:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:185px}
+.monthly-matrix tbody th{background:#f3f5f9;text-transform:none;letter-spacing:normal;font-size:inherit}
+.monthly-matrix tbody th button{display:block;padding:2px 0;border:0;border-radius:0;color:var(--inova-navy);background:none;text-align:left;white-space:normal;font:inherit;font-weight:650}
+.monthly-matrix tbody th button:hover{text-decoration:underline}
+.monthly-matrix .matrix-selected{box-shadow:inset 2px 0 #7694c6,inset -2px 0 #7694c6}
+.monthly-matrix tfoot :is(th,td){font-weight:750;background:#edf2fc;color:var(--inova-navy)}
+.monthly-matrix tfoot .score-value{color:#176347}
+.matrix-met{background:#dbeee0;color:#145334}.matrix-missed{background:#f8dfe3;color:#832639}.matrix-exempt{background:#dcebf8;color:#243f6c}
+.matrix-footer{display:flex;justify-content:space-between;align-items:center;gap:4px 12px;flex-wrap:wrap;padding:4px 8px}
+.matrix-footer button,.matrix-legend span{padding:2px 6px;font-size:.73rem;border-radius:4px}
+.matrix-legend{display:flex;flex-wrap:wrap;gap:4px;color:var(--inova-muted)}
+.matrix-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-height:760px){
+  .monthly-matrix :is(th,td){padding-block:2px}
+  .is-monthly-matrix #sidebar{padding-block:7px}
+  .is-monthly-matrix #sidebar nav button{padding-block:5px}
+}
