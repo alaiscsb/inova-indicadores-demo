@@ -13,7 +13,7 @@ const fmt=(value,unit='')=>typeof value==='number'
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
-const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Resultados da unidade'],['history','Histórico de indicadores'],['matrix','Resultados mensais'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
+const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Comparativo'],['history','Histórico detalhado'],['matrix','Resumo anual'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-etapa1';
 const feedback=$('feedback');
@@ -552,7 +552,7 @@ function render(){
   }).join('');
   const presentation=['meeting','history','matrix','ranking'].includes(view);
   const presentationTabs=presentation?'<div class="presentation-switch" aria-label="Apresentação">'+
-    [['meeting','Resultados da unidade'],['history','Histórico'],['matrix','Resultados mensais'],['ranking','Ranking']].map(([id,label])=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+label+'</button>').join('')+
+    ['meeting','history','matrix','ranking'].map(id=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+esc(nameById.get(id))+'</button>').join('')+
     action(projection?'Sair da projeção':'Projetar','project')+'</div>':'';
   const status=competenceState(state,unit,month);
   const statusControls=view==='review'?'<div class="controls competence-controls">'+
@@ -561,7 +561,7 @@ function render(){
   const showScope=!['ranking','admin'].includes(view);
   const blocked=status==='Fechada'&&['launch','config','production'].includes(view)||
     status!=='Aberta'&&profile.role==='qualidade'&&['config','production'].includes(view);
-  $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(view==='ranking'?'Ranking institucional':views.find(([id])=>id===view)[1])+'</h1>'+
+  $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
     (showScope?contextControls(scoped):'')+'</div>'+statusControls+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','meeting')+'</section>':
     {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
