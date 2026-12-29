@@ -1,6 +1,6 @@
-import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=r3';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=r3-notas';
-import {demo} from './demo.mjs?v=r3';
+import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=r3-labels';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=r3-labels';
+import {demo} from './demo.mjs?v=r3-labels';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
 const $=id=>document.getElementById(id);
@@ -393,8 +393,9 @@ function historyView(){
     const count=members.length+(expandable&&expandedProduction.has('production-history')?components.length:0);
     const group=members.map((i,index)=>{
       const expand=expandable&&i.id==='producao';
+      const indicatorLabel=i.id==='materiais-criticos'?esc(i.name).replace('Material Hospitalar','<br>Material Hospitalar'):esc(i.name);
       const name=expand?productionToggle('production-history',i.name):
-        '<button class="link" type="button" data-action="detail" data-id="'+esc(i.id)+'">'+esc(i.name)+'</button>';
+        '<button class="link" type="button" data-action="detail" data-id="'+esc(i.id)+'">'+indicatorLabel+'</button>';
       const axisCell=index===0?'<th scope="rowgroup" rowspan="'+count+'" class="matrix-axis matrix-axis-'+axis+'">'+esc(label)+'</th>':'';
       const values=periods.map(m=>{
         if(!activeIndicators(state,unit,m).some(x=>x.id===i.id))return monthCell(m,'—');

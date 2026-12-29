@@ -1,5 +1,5 @@
-import {emptyState,key,getIndicators} from './domain.mjs?v=r3';
-import {months,units,conformity} from './catalog.mjs?v=r3';
+import {emptyState,key,getIndicators} from './domain.mjs?v=r3-labels';
+import {months,units,conformity} from './catalog.mjs?v=r3-labels';
 
 const productionFixtures={
   CREFES:[['prod-cr-consultas','Consultas ambulatoriais',1200],['prod-cr-sessoes','Sessões de reabilitação',2400]],

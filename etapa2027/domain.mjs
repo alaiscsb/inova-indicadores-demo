@@ -1,4 +1,4 @@
-import {axes,indicators,months,units,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=r3';
+import {axes,indicators,months,units,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=r3-labels';
 export const emptyState=()=>({components:{},targets:{},applicability:{},entries:{},compliance:{},audit:[],customUnits:[],customIndicators:[],accounts:[]});
 export const key=(...parts)=>parts.join('|');
 export function number(input){

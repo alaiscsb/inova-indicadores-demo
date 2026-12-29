@@ -18,7 +18,7 @@ export const indicators=[
   ['medicamentos-criticos','Percentual de itens em nível crítico (15 dias) - Medicamentos',2,'%',8,'le',20,'SISCORE. A fórmula da R3 informa multiplicador ×10, pendente de confirmação. Lançar o percentual validado pela área responsável.'],
   ['materiais-criticos','Percentual de itens em nível crítico (15 dias) - Material Hospitalar',2,'%',8,'le',10,'SISCORE. Itens padronizados com cobertura crítica ÷ total de itens padronizados ativos × 100.'],
   ['metas-contratualizadas','Cumprimento das demais metas contratualizadas pontuadas',3,'%',12,'eq',100,'Effettivo.'],
-  ['metas-qualidade','Cumprimento das metas de qualidade contratualizadas não pontuadas',3,'%',8,'eq',100,'Effettivo.']
+  ['metas-qualidade','Cumprimento das demais metas contratualizadas não pontuadas',3,'%',8,'eq',100,'Effettivo.']
 ].map(([id,name,axis,measure,weight,direction,defaultGoal,notes])=>({id,name,axis,measure,weight,direction,defaultGoal,notes}));
 
 export const conformity=['Balancete fechado no prazo','KPIH fechado no prazo','Respostas da ouvidoria no prazo'];
