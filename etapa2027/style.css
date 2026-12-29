@@ -319,3 +319,7 @@ body.is-detailed-history .layout main{padding-block:8px}
 .indicator-dictionary :is(th,td){padding:6px 8px}
 .indicator-dictionary tr.axis th{color:var(--inova-navy);font-size:.78rem}
 .indicator-dictionary > p{margin:0 0 8px}
+
+.indicator-dictionary .dictionary-component :is(th,td){background:#f2f6fc}
+.indicator-dictionary .dictionary-component th{padding-left:18px;color:var(--inova-navy);font-size:inherit;text-transform:none;letter-spacing:normal}
+.indicator-dictionary .dictionary-component td:nth-child(3){font-weight:650}

@@ -594,6 +594,12 @@ function dictionaryView(){
   const unitItems=new Map(getIndicators(state,unit).map(i=>[i.id,i]));
   const active=new Set(activeIndicators(state,unit,month).map(i=>i.id));
   const catalog=getIndicators(state);
+  const components=activeComponents(state,unit,month);
+  const productionRows=components.length?components.map(c=>{
+    const goal=target(state,unit,month,c.id);
+    return '<tr class="dictionary-component"><th scope="row"><span aria-hidden="true">↳</span> '+esc(c.name)+'</th>'+
+      ['—',goal==null?'Sem meta definida':esc(fmt(goal,c.measure)),'—','—','—',esc(c.measure)].map(td).join('')+'</tr>';
+  }).join(''):'<tr class="dictionary-component"><td colspan="7">Sem componentes configurados para a competência.</td></tr>';
   const section=(label,axis,rows)=>'<tbody><tr class="axis" style="--axis:'+axisColors[axis]+'"><th scope="rowgroup" colspan="7">'+esc(label)+'</th></tr>'+rows+'</tbody>';
   const groups=axes.map(([label,weight],axis)=>section(label+' · '+weight+' pts',axis,catalog.filter(i=>i.axis===axis).map(i=>{
     const item=unitItems.get(i.id);
@@ -604,7 +610,7 @@ function dictionaryView(){
       esc(!item?'Não se aplica':enabled?dictionaryGoal(item,target(state,unit,month,i.id)):'Fora da configuração'),
       item?fmt(item.weight)+' pts':'—',esc(item?dictionaryCriteria(item):'Não se aplica à unidade'),
       esc(dictionarySources[i.id]??'Não informada'),esc(i.measure)
-    ]);
+    ])+(i.id==='producao'?productionRows:'');
   }).join(''))).join('');
   const checks=conformity.map((id,index)=>row([
     '<button class="link" type="button" data-action="dictionary-compliance" data-id="'+index+'">'+esc(id)+'</button>',
