@@ -172,12 +172,16 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .is-monthly-matrix .presentation-switch,.is-monthly-matrix .page-heading{margin-bottom:5px}
 .matrix-panel{min-width:0;background:#fff;border:1px solid var(--inova-line);border-radius:8px}
 .matrix-scroll{overflow-x:auto}
-.monthly-matrix{width:100%;min-width:1230px;border-collapse:separate;border-spacing:0;font-size:clamp(11px,.85vw,14px)}
+.monthly-matrix{width:100%;min-width:1410px;border-collapse:separate;border-spacing:0;font-size:clamp(13px,1vw,16px)}
 .monthly-matrix :is(th,td){padding:3px 6px;line-height:1.14;border-bottom:1px solid #dfe6ee;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 .monthly-matrix thead th{background:var(--inova-navy);color:#fff}
 .monthly-matrix th:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:185px}
 .monthly-matrix tbody th{background:#f3f5f9;text-transform:none;letter-spacing:normal;font-size:inherit}
 .monthly-matrix tbody th button{display:block;padding:2px 0;border:0;border-radius:0;color:var(--inova-navy);background:none;text-align:left;white-space:normal;font:inherit;font-weight:650}
+.monthly-matrix .matrix-row-controls{display:flex;align-items:center;gap:4px}
+.monthly-matrix .matrix-row-controls .history-expand{flex:none;width:1.4em;overflow:hidden;white-space:nowrap;text-align:center}
+.monthly-matrix .matrix-subrows th{padding-left:1.7em;background:#eef3fa;font-weight:550}
+.monthly-matrix thead th{font-size:inherit}
 .monthly-matrix tbody th button:hover{text-decoration:underline}
 .monthly-matrix .matrix-selected{box-shadow:inset 2px 0 #7694c6,inset -2px 0 #7694c6}
 .monthly-matrix tfoot :is(th,td){font-weight:750;background:#edf2fc;color:var(--inova-navy)}
