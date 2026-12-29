@@ -311,3 +311,11 @@ body.is-detailed-history .layout main{padding-block:8px}
 .ranking-combined .rank-year-cell{background:#f0f4fb}
 .ranking-combined .rank-cell{min-width:46px}
 .ranking-combined .ranking-average-note{margin:5px 2px 0}
+
+.indicator-dictionary{padding:10px 12px}
+.indicator-dictionary .tablewrap{max-height:none}
+.indicator-dictionary td:first-child{min-width:230px}
+.indicator-dictionary td:nth-child(5){min-width:215px}
+.indicator-dictionary :is(th,td){padding:6px 8px}
+.indicator-dictionary tr.axis th{color:var(--inova-navy);font-size:.78rem}
+.indicator-dictionary > p{margin:0 0 8px}

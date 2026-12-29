@@ -13,7 +13,7 @@ const fmt=(value,unit='')=>typeof value==='number'
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
-const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['history','Apresentação de indicadores'],['matrix','Apresentação resumida'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
+const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['history','Apresentação de indicadores'],['matrix','Apresentação resumida'],['dashboard','Dashboard'],['dictionary','Dicionário de indicadores'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
 const presentationViews=['history','matrix','ranking'];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-r3';
@@ -569,8 +569,75 @@ function scoreExplanation(axis){
     (axis===''?'<p>Nota bruta '+fmt(t.base)+' · Desconto '+fmt(t.discount)+' · '+(t.ready?'Nota final ':'Nota parcial ')+scoreMark(t.final,'',fmt,t.ready)+'</p>'+complianceView(false):'');
   $('detail').showModal();
 }
+const dictionarySources={
+  operacional:'Sistema financeiro',orcamento:'Sistema financeiro',producao:'Painel / Effettivo',
+  mortalidade:'DRG',drg:'DRG',giro:'SISCORE','medicamentos-criticos':'SISCORE',
+  'materiais-criticos':'SISCORE','metas-contratualizadas':'Effettivo','metas-qualidade':'Effettivo'
+};
+function dictionaryGoal(item,value){
+  if(value==null)return '—';
+  if(item.id==='operacional'&&value===0)return 'Equilíbrio ou superávit (≥ 0%)';
+  const operator={ge:'≥ ',le:'≤ '}[item.direction]??'';
+  return operator+fmt(value,item.measure);
+}
+function dictionaryCriteria(item){
+  if(item.id==='operacional')return '20 pts a partir de 0%; 15 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −3%. De −3% a menos de −2%, a regra aguarda definição.';
+  if(item.id==='producao')return 'Pontuação integral somente quando todos os componentes aplicáveis atingem a meta. Se um não atingir, a nota do indicador é zero.';
+  return 'Atingiu a meta: '+fmt(item.weight)+' pts. Ficou fora da meta: 0 pt.';
+}
+function dictionaryView(){
+  const unitItems=new Map(getIndicators(state,unit).map(i=>[i.id,i]));
+  const active=new Set(activeIndicators(state,unit,month).map(i=>i.id));
+  const catalog=getIndicators(state);
+  const section=(label,axis,rows)=>'<tbody><tr class="axis" style="--axis:'+axisColors[axis]+'"><th scope="rowgroup" colspan="7">'+esc(label)+'</th></tr>'+rows+'</tbody>';
+  const groups=axes.map(([label,weight],axis)=>section(label+' · '+weight+' pts',axis,catalog.filter(i=>i.axis===axis).map(i=>{
+    const item=unitItems.get(i.id);
+    const enabled=active.has(i.id);
+    return row([
+      '<button class="link" type="button" data-action="dictionary-detail" data-id="'+esc(i.id)+'">'+esc(i.name)+'</button>',
+      esc(dictionaryGoal(i,i.defaultGoal)),
+      esc(!item?'Não se aplica':enabled?dictionaryGoal(item,target(state,unit,month,i.id)):'Fora da configuração'),
+      item?fmt(item.weight)+' pts':'—',esc(item?dictionaryCriteria(item):'Não se aplica à unidade'),
+      esc(dictionarySources[i.id]??'Não informada'),esc(i.measure)
+    ]);
+  }).join(''))).join('');
+  const checks=conformity.map((id,index)=>row([
+    '<button class="link" type="button" data-action="dictionary-compliance" data-id="'+index+'">'+esc(id)+'</button>',
+    'Cumprir o prazo','—','−5 pts se descumprido','Exceções previstas na R3','Não informada','Conformidade'
+  ])).join('');
+  return '<section class="card indicator-dictionary"><p class="muted">Selecione a unidade e a competência. Clique no nome para abrir a ficha e consultar as metas configuradas por mês.</p>'+
+    table(['Indicador','Meta de referência R3','Meta vigente na unidade','Peso na unidade','Critério de pontuação','Fonte','Medida'],
+      groups+'<tbody><tr class="axis" style="--axis:#f1e7f4"><th scope="rowgroup" colspan="7">Conformidade</th></tr>'+checks+'</tbody>',true)+'</section>';
+}
+function dictionaryDetail(id){
+  const reference=getIndicators(state).find(i=>i.id===id);
+  if(!reference)return;
+  const item=getIndicators(state,unit).find(i=>i.id===id);
+  const note=reference.notes?'<p>'+esc(reference.notes)+'</p>':'';
+  const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte</strong> '+esc(dictionarySources[id]??'Não informada')+'</p>'+
+    '<p><strong>Meta de referência R3</strong> '+esc(dictionaryGoal(reference,reference.defaultGoal))+'</p>';
+  if(!item){matrixDialog(reference.name,context+'<p>Não se aplica à unidade selecionada.</p>'+note);return;}
+  const monthly=months.map(m=>{
+    const enabled=activeIndicators(state,unit,m).some(i=>i.id===id);
+    return row([esc(period(m)),enabled?esc(dictionaryGoal(item,target(state,unit,m,id))):'Fora da configuração']);
+  }).join('');
+  const components=id==='producao'?activeComponents(state,unit,month):[];
+  const productionDetails=id==='producao'?'<h3>Componentes em '+esc(period(month))+'</h3>'+
+    (components.length?table(['Componente','Medida','Meta'],components.map(c=>row([
+      esc(c.name),esc(c.measure),esc(fmt(target(state,unit,month,c.id),c.measure))
+    ])).join('')):'<p>Sem componentes configurados na competência.</p>'):'';
+  matrixDialog(item.name,context+'<p><strong>Peso na unidade</strong> '+fmt(item.weight)+' pts</p><p>'+esc(dictionaryCriteria(item))+
+    '</p>'+note+productionDetails+'<h3>Metas por competência</h3>'+table(['Competência','Meta configurada'],monthly));
+}
+function dictionaryCompliance(index){
+  const id=conformity[index];
+  if(!id)return;
+  matrixDialog(id,'<p><strong>Meta</strong> Cumprir o prazo.</p><p><strong>Desconto</strong> 5 pontos por item descumprido.</p>'+
+    '<p>Indisponibilidade de sistema e diretriz corporativa são exceções sem desconto.</p>'+
+    (Number(index)<2?'<p>A reabertura para ajuste conta como descumprimento.</p>':''));
+}
 function viewAllowed(id){
-  return [...presentationViews,'dashboard'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
+  return [...presentationViews,'dashboard','dictionary'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
     (id==='review'?allowed(profile,'review')||allowed(profile,'compliance'):allowed(profile,id));
 }
 function render(){
@@ -592,7 +659,7 @@ function render(){
   document.body.classList.toggle('is-detailed-history',view==='history');
   const modules=[
     ['Operação',[['launch','▤'],['config','⊞'],['review','✓'],['pending','◷'],['production','▦']]],
-    ['Apresentação',[['history','▤'],['matrix','▦'],['dashboard','▥'],['ranking','≡']]],
+    ['Apresentação',[['history','▤'],['matrix','▦'],['dashboard','▥'],['dictionary','▤'],['ranking','≡']]],
     ['Sistema',[['admin','⚙']]]
   ];
   const nameById=new Map(visible);
@@ -614,7 +681,7 @@ function render(){
   $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
     (showScope?contextControls(scoped):'')+'</div>'+scoreLegend()+statusControls+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','history')+'</section>':
-    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
+    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,dictionary:dictionaryView,ranking,pending:pendingView,admin:adminView}[view]());
   syncMatrixScroll();
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
   if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
@@ -752,6 +819,8 @@ document.addEventListener('click',e=>{
     if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!presentationViews.includes(view))projection=false;message('');render();}}
     if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
     if(op==='matrix-detail'&&view==='matrix')matrixDetail(id);
+    if(op==='dictionary-detail')dictionaryDetail(id);
+    if(op==='dictionary-compliance')dictionaryCompliance(id);
     if(op==='detail')detail(id);
     if(op==='close'){$('detail').close();$('detail').removeAttribute('aria-labelledby');}
     if(op==='approve'&&allowed(profile,'review'))commit(s=>review(s,unit,month,id,'Aprovado'),'Resultado aprovado.');
