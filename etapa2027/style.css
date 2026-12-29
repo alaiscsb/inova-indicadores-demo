@@ -197,6 +197,15 @@ body.is-monthly-matrix .layout main{padding-block:8px}
   .is-monthly-matrix #sidebar nav button{padding-block:5px}
 }
 
-.matrix-value{cursor:help}
-.matrix-value:focus-visible{outline:2px solid #a72471;outline-offset:2px}
+[data-matrix-tooltip]{cursor:help}
+[data-matrix-tooltip]:focus-visible{outline:2px solid #a72471;outline-offset:2px}
 .matrix-tooltip{position:fixed;z-index:10;pointer-events:none;background:#222940;color:#fff;border-radius:7px;padding:7px 10px;font-size:.85rem;line-height:1.4;white-space:pre-line;box-shadow:0 3px 12px #1114}
+
+.monthly-matrix .matrix-production th,.monthly-matrix #matrix-production th{background:#e6eefb;color:#23487d}
+.monthly-matrix .matrix-compliance th,.monthly-matrix #matrix-compliance th{background:#f1e7f4;color:#63376c}
+.monthly-matrix .matrix-compliance th button{color:inherit}
+.monthly-matrix .matrix-production td:not(.matrix-met,.matrix-missed,.matrix-exempt),
+.monthly-matrix #matrix-production td:not(.matrix-met,.matrix-missed,.matrix-exempt){background:#f2f6fc}
+.monthly-matrix .matrix-compliance td,.monthly-matrix #matrix-compliance td:not(.matrix-met,.matrix-missed,.matrix-exempt){background:#faf5fb}
+.matrix-tooltip{max-width:calc(100vw - 12px);overflow-wrap:anywhere}
+.matrix-tooltip strong{color:#fff}

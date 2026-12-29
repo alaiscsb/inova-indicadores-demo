@@ -389,16 +389,17 @@ function historyView(){
     periods.map(m=>'<th scope="col"'+(m===month?' class="history-selected" aria-current="date"':'')+'>'+esc(period(m).replace(' de ','/'))+'</th>').join('')+
     '</tr></thead>'+rows+'<tfoot><tr><th scope="row"><span aria-hidden="true">★</span> Nota final</th>'+final+'</tr></tfoot></table></div></section>';
 }
-function matrixValue(value,goal,measure,score){
-  const details='Meta: '+(goal==null?'Sem meta definida':fmt(goal,measure))+' | '+score;
-  return '<span class="matrix-value" tabindex="0" data-matrix-tooltip="'+esc(details)+'">'+
-    esc(fmt(value,measure))+'<span class="matrix-sr">. '+esc(details)+'</span></span>';
+function matrixDetails(name,m,goal,measure,score,status){
+  const outcome={ 'matrix-met':'Meta atingida','matrix-missed':'Meta não atingida','matrix-exempt':'Não aplicável' };
+  return [name,period(m),'Meta: '+(goal==null?'Sem meta definida':fmt(goal,measure)),score,outcome[status]??'Meta não avaliada'].join('\n');
 }
 function monthlyMatrix(){
   const active=new Map(months.map(m=>[m,new Set(activeIndicators(state,unit,m).map(i=>i.id))]));
   const indicators=getIndicators(state).filter(i=>months.some(m=>active.get(m).has(i.id)));
   const header=months.map(m=>'<th scope="col"'+(m===month?' class="matrix-selected" aria-current="date"':'')+'>'+m.slice(5)+'/2027</th>').join('');
-  const cell=(m,value,status='')=>'<td class="'+status+(m===month?' matrix-selected':'')+'">'+value+'</td>';
+  const cell=(m,value,status='',details='')=>'<td class="'+status+(m===month?' matrix-selected':'')+'"'+
+    (details?' tabindex="0" data-matrix-tooltip="'+esc(details)+'"':'')+'>'+value+
+    (details?'<span class="matrix-sr">. '+esc(details)+'</span>':'')+'</td>';
   const productionByMonth=matrixProduction();
   const components=new Map([...productionByMonth.values()].flat().map(c=>[c.id,c]));
   const group=(id,html)=>'<tbody id="'+id+'" class="matrix-subrows"'+(expandedProduction.has(id)?'':' hidden')+'>'+html+'</tbody>';
@@ -408,7 +409,7 @@ function monthlyMatrix(){
       if(!result)return cell(m,'—');
       const status=result.value==='NA'?'matrix-exempt':result.ratio===null?'':result.ratio>=100?'matrix-met':'matrix-missed';
       const contribution=result.contribution==null?'—':formatContribution(result.contribution);
-      return cell(m,matrixValue(result.value,result.goal,result.measure,'Contribuição: '+contribution),status);
+      return cell(m,esc(fmt(result.value,result.measure)),status,matrixDetails(result.name??c.name,m,result.goal,result.measure,'Contribuição: '+contribution,status));
     }).join('');
     return '<tr><th scope="row">'+action(c.name,'matrix-detail',c.id)+'</th>'+values+'</tr>';
   }).join('');
@@ -417,13 +418,13 @@ function monthlyMatrix(){
       if(!active.get(m).has(i.id))return cell(m,'—');
       const e=evaluation(state,unit,m,i.id);
       const status=e.result==='NA'?'matrix-exempt':e.points===null?'':e.points>0?'matrix-met':'matrix-missed';
-      const label=status==='matrix-met'?'Meta atingida':status==='matrix-missed'?'Meta não atingida':'';
-      return cell(m,(label?'<span class="matrix-sr">'+label+'. </span>':'')+matrixValue(e.result,e.goal,i.measure,'Pontuação: '+(e.points==null?'Sem pontuação':fmt(e.points)+' / '+fmt(i.weight)+' pts')),status);
+      const score=e.points==null?'Sem pontuação':fmt(e.points)+' / '+fmt(i.weight)+' pts';
+      return cell(m,esc(fmt(e.result,i.measure)),status,matrixDetails(i.name,m,e.goal,i.measure,'Pontuação: '+score,status));
     }).join('');
     const name=action(i.name,'matrix-detail',i.id);
     if(i.id==='producao'&&components.size){
       const toggle=productionToggle('matrix-production','Componentes de produção',true);
-      return '<tbody><tr><th scope="row"><div class="matrix-row-controls">'+toggle+name+'</div></th>'+values+'</tr></tbody>'+
+      return '<tbody class="matrix-production"><tr><th scope="row"><div class="matrix-row-controls">'+toggle+name+'</div></th>'+values+'</tr></tbody>'+
         group('matrix-production',componentRows);
     }
     return '<tbody><tr><th scope="row">'+name+'</th>'+values+'</tr></tbody>';
@@ -438,7 +439,7 @@ function monthlyMatrix(){
     const discount=totals(state,unit,m,conformity).discount;
     return cell(m,(discount?'−':'')+fmt(discount)+' pts');
   }).join('');
-  const complianceGroup='<tbody><tr><th scope="row">'+productionToggle('matrix-compliance','Conformidades')+'</th>'+
+  const complianceGroup='<tbody class="matrix-compliance"><tr><th scope="row">'+productionToggle('matrix-compliance','Conformidades')+'</th>'+
     complianceSummary+'</tr></tbody>'+group('matrix-compliance',complianceRows);
   const totalsRow=months.map(m=>{
     const t=totals(state,unit,m,conformity);
@@ -621,7 +622,10 @@ function showMatrixTooltip(event){
     matrixTooltip.setAttribute('aria-hidden','true');
     document.body.append(matrixTooltip);
   }
-  matrixTooltip.textContent=value.dataset.matrixTooltip.replace(' | ','\n');
+  const [title,...details]=value.dataset.matrixTooltip.split('\n');
+  const heading=document.createElement('strong');
+  heading.textContent=title;
+  matrixTooltip.replaceChildren(heading,document.createTextNode('\n'+details.join('\n')));
   matrixTooltip.hidden=false;
   const rect=value.getBoundingClientRect();
   const width=matrixTooltip.offsetWidth,height=matrixTooltip.offsetHeight;
@@ -633,7 +637,10 @@ function hideMatrixTooltip(){
 }
 document.addEventListener('pointerover',showMatrixTooltip);
 document.addEventListener('focusin',showMatrixTooltip);
-document.addEventListener('pointerout',e=>{if(e.target.closest('[data-matrix-tooltip]'))hideMatrixTooltip();});
+document.addEventListener('pointerout',e=>{
+  const cell=e.target.closest('[data-matrix-tooltip]');
+  if(cell&&!cell.contains(e.relatedTarget))hideMatrixTooltip();
+});
 document.addEventListener('focusout',e=>{if(e.target.closest('[data-matrix-tooltip]'))hideMatrixTooltip();});
 document.addEventListener('scroll',hideMatrixTooltip,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideMatrixTooltip();});
