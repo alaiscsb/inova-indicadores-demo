@@ -148,8 +148,8 @@ function compareValue({result,goal,points,met,ratio,contribution},measure){
   const hit=met??(points==null?null:points>0);
   const status=hit===null?'':hit?'met':'missed';
   return '<div class="compare-value '+status+'"><strong><span aria-hidden="true">'+(status==='met'?'✓ ':status==='missed'?'× ':'')+'</span>'+fmt(result,measure)+'</strong>'+
-    '<small>Meta '+fmt(goal,measure)+'</small>'+(points==null?'':'<small>'+fmt(points)+' pts</small>')+
-    (ratio===undefined?'':'<small>Cumprimento '+fmt(ratio,'%')+'</small><small>Contribuição '+formatContribution(contribution)+'</small>')+'</div>';
+    '<small>Meta '+fmt(goal,measure)+(points==null?'':' · '+fmt(points)+' pts')+'</small>'+
+    (ratio===undefined?'':'<small>Cumprimento '+fmt(ratio,'%')+' · Contribuição '+formatContribution(contribution)+'</small>')+'</div>';
 }
 function resultTrend(item,forMonth=m=>activeIndicators(state,unit,m).some(i=>i.id===item.id)?evaluation(state,unit,m,item.id):{}){
   const periods=months.filter(m=>m<=month);
@@ -202,7 +202,7 @@ function meetingView(){
   }).join('');
   return scoreCard()+'<section class="card unit-comparison"><div class="toolbar"><h3>Comparativo por categoria</h3><p class="muted">■ Realizado <span class="dash-meta-label">━ Meta</span></p></div>'+
     (comparison?table(['Indicador',period(month),previous?period(previous):'Mês anterior','Evolução'],comparison,true):'<p>Sem indicadores nas competências selecionadas.</p>')+
-    '</section>'+complianceView(false);
+    '</section><details class="comparison-conformity"><summary>Itens de conformidade</summary>'+complianceView(false)+'</details>';
 }
 function detail(id){
   const item=getIndicators(state,unit).find(x=>x.id===id);
@@ -562,6 +562,7 @@ function render(){
   document.body.classList.toggle('is-ranking',view==='ranking');
   document.body.classList.toggle('projection',projection);
   document.body.classList.toggle('is-monthly-matrix',view==='matrix');
+  document.body.classList.toggle('is-comparison',view==='meeting');
   const modules=[
     ['Operação',[['launch','▤'],['config','⊞'],['review','✓'],['pending','◷'],['production','▦']]],
     ['Apresentação',[['meeting','◫'],['history','▤'],['matrix','▦'],['dashboard','▥'],['ranking','≡']]],

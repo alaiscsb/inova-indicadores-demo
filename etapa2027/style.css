@@ -246,3 +246,23 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .score-strip .score-primary[class*="score-band-"] label,.score-strip .score-primary[class*="score-band-"] label span{color:var(--score-ink)}
 .score-legend{display:flex;align-items:center;gap:5px 10px;flex-wrap:wrap;margin:0 0 8px;font-size:.76rem}
 .score-legend ul{display:flex;flex-wrap:wrap;gap:4px;list-style:none;padding:0;margin:0}
+
+/* Comparativo em uma tela com os detalhes opcionais recolhidos. */
+body.is-comparison .layout main{padding-block:8px}
+.is-comparison .presentation-switch,.is-comparison .page-heading{margin-bottom:5px}
+.is-comparison .page-heading{padding-block:4px}
+.is-comparison .score-strip .metric{min-height:40px;padding:4px 7px}
+.is-comparison .score-strip .metric label{margin:0}
+.is-comparison .score-strip .metric b{margin:0}
+.is-comparison .unit-comparison{margin:6px 0 0;padding:6px 8px}
+.unit-comparison .toolbar :is(h3,p){margin:0}
+.unit-comparison .toolbar h3{font-size:.88rem}
+.unit-comparison .tablewrap{max-height:none;margin-top:4px}
+.unit-comparison :is(th,td){padding:2px 7px;line-height:1.12}
+.unit-comparison tr.axis th{padding-block:1px;font-size:.69rem}
+.unit-comparison .compare-value{gap:0;line-height:1.12}
+.unit-comparison .compare-value strong,body.projection .unit-comparison .compare-value strong{font-size:.94rem}
+.unit-comparison .compare-chart{height:30px}
+.unit-comparison .compare-indicator,.unit-comparison .history-expand{line-height:1.12}
+.comparison-conformity{margin:5px 0 0;font-size:.8rem}
+@media(max-height:820px){.unit-comparison .compare-chart{height:27px}}
