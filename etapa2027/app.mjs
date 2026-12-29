@@ -449,7 +449,7 @@ function monthlyMatrix(){
     const t=totals(state,unit,m,conformity);
     return cell(m,scoreMark(t.final)+(t.final!==null&&!t.ready?' <abbr title="Nota parcial">P</abbr>':''));
   }).join('');
-  return '<section class="matrix-panel"><div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses da matriz" hidden><div aria-hidden="true"></div></div><div class="matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><thead><tr><th scope="col">Indicador</th>'+
+  return '<section class="matrix-panel"><div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses da matriz" hidden><div aria-hidden="true"></div></div><div class="matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><colgroup><col class="matrix-indicator-column"><col class="matrix-month-column" span="12"></colgroup><thead><tr><th scope="col">Indicador</th>'+
     header+'</tr></thead>'+(rows||'<tbody><tr><td colspan="13">Sem indicadores configurados para a unidade.</td></tr></tbody>')+
     complianceGroup+'<tfoot><tr><th scope="row">Nota final</th>'+totalsRow+'</tr></tfoot></table></div>'+
     '<div class="matrix-footer"><div class="matrix-legend"><span class="matrix-met">Atingiu</span><span class="matrix-missed">Não atingiu</span><span class="matrix-exempt">Não aplicável</span><span>— Sem resultado</span><span>P Parcial</span></div></div></section>';
