@@ -393,7 +393,9 @@ function historyView(){
     const count=members.length+(expandable&&expandedProduction.has('production-history')?components.length:0);
     const group=members.map((i,index)=>{
       const expand=expandable&&i.id==='producao';
-      const indicatorLabel=i.id==='materiais-criticos'?esc(i.name).replace('Material Hospitalar','<br>Material Hospitalar'):esc(i.name);
+      const indicatorLabel=['medicamentos-criticos','materiais-criticos'].includes(i.id)
+        ?esc(i.name).replace(' - ',' -<br>')
+        :esc(i.name);
       const name=expand?productionToggle('production-history',i.name):
         '<button class="link" type="button" data-action="detail" data-id="'+esc(i.id)+'">'+indicatorLabel+'</button>';
       const axisCell=index===0?'<th scope="rowgroup" rowspan="'+count+'" class="matrix-axis matrix-axis-'+axis+'">'+esc(label)+'</th>':'';
