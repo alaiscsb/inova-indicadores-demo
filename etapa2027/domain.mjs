@@ -1,4 +1,4 @@
-import {axes,indicators,months,units,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=r3-labels';
+import {axes,indicators,months,units,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=2027';
 export const emptyState=()=>({components:{},targets:{},applicability:{},entries:{},compliance:{},audit:[],customUnits:[],customIndicators:[],accounts:[]});
 export const key=(...parts)=>parts.join('|');
 export function number(input){
@@ -55,7 +55,7 @@ export function configure(s,u,id,{from,to,goal,enabled,reason}){
   const value=number(goal);
   if(!item||from>to||!String(reason??'').trim())throw Error('Confira o intervalo e informe a justificativa.');
   if((id==='operacional'||id==='producao'||item.measure==='situação')&&value!==null&&value!==item.defaultGoal)
-    throw Error('Use a meta padrão da R3 para este indicador.');
+    throw Error('Use a meta padrão para este indicador.');
   if(id.startsWith('prod-')&&(from<item.from||to>item.to||value!==null&&value<0))throw Error('Use a vigência do componente e uma meta de produção não negativa.');
   for(const m of months.filter(m=>from<=m&&m<=to))ensureOpen(s,u,m);
   for(const m of months.filter(m=>from<=m&&m<=to)){

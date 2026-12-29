@@ -1,6 +1,6 @@
-import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=r3-labels';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=r3-labels';
-import {demo,refreshDemoProduction} from './demo.mjs?v=r3-metas-2026';
+import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027';
+import {demo,refreshDemoProduction} from './demo.mjs?v=2027';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
 const $=id=>document.getElementById(id);
@@ -598,15 +598,14 @@ function dictionaryView(){
   const productionRows=components.length?components.map(c=>{
     const goal=target(state,unit,month,c.id);
     return '<tr class="dictionary-component"><th scope="row"><span aria-hidden="true">↳</span> '+esc(c.name)+'</th>'+
-      ['—',goal==null?'Sem meta definida':esc(fmt(goal,c.measure)),'—','—','—',esc(c.measure)].map(td).join('')+'</tr>';
-  }).join(''):'<tr class="dictionary-component"><td colspan="7">Sem componentes configurados para a competência.</td></tr>';
-  const section=(label,axis,rows)=>'<tbody><tr class="axis" style="--axis:'+axisColors[axis]+'"><th scope="rowgroup" colspan="7">'+esc(label)+'</th></tr>'+rows+'</tbody>';
+      [goal==null?'Sem meta definida':esc(fmt(goal,c.measure)),'—','—','—',esc(c.measure)].map(td).join('')+'</tr>';
+  }).join(''):'<tr class="dictionary-component"><td colspan="6">Sem componentes configurados para a competência.</td></tr>';
+  const section=(label,axis,rows)=>'<tbody><tr class="axis" style="--axis:'+axisColors[axis]+'"><th scope="rowgroup" colspan="6">'+esc(label)+'</th></tr>'+rows+'</tbody>';
   const groups=axes.map(([label,weight],axis)=>section(label+' · '+weight+' pts',axis,catalog.filter(i=>i.axis===axis).map(i=>{
     const item=unitItems.get(i.id);
     const enabled=active.has(i.id);
     return row([
       '<button class="link" type="button" data-action="dictionary-detail" data-id="'+esc(i.id)+'">'+esc(i.name)+'</button>',
-      esc(dictionaryGoal(i,i.defaultGoal)),
       esc(!item?'Não se aplica':enabled?dictionaryGoal(item,target(state,unit,month,i.id)):'Fora da configuração'),
       item?fmt(item.weight)+' pts':'—',esc(item?dictionaryCriteria(item):'Não se aplica à unidade'),
       esc(dictionarySources[i.id]??'Não informada'),esc(i.measure)
@@ -614,19 +613,18 @@ function dictionaryView(){
   }).join(''))).join('');
   const checks=conformity.map((id,index)=>row([
     '<button class="link" type="button" data-action="dictionary-compliance" data-id="'+index+'">'+esc(id)+'</button>',
-    'Cumprir o prazo','—','−5 pts se descumprido','Exceções previstas na R3','Não informada','Conformidade'
+    'Cumprir o prazo','−5 pts se descumprido','Ver exceções na ficha','Não informada','Conformidade'
   ])).join('');
-  return '<section class="card indicator-dictionary"><p class="muted">Selecione a unidade e a competência. Clique no nome para abrir a ficha e consultar as metas configuradas por mês.</p>'+
-    table(['Indicador','Meta de referência R3','Meta vigente na unidade','Peso na unidade','Critério de pontuação','Fonte','Medida'],
-      groups+'<tbody><tr class="axis" style="--axis:#f1e7f4"><th scope="rowgroup" colspan="7">Conformidade</th></tr>'+checks+'</tbody>',true)+'</section>';
+  return '<section class="card indicator-dictionary"><p class="muted">Clique no indicador para consultar a ficha e as metas por mês.</p>'+
+    table(['Indicador','Meta no mês','Peso na unidade','Critério de pontuação','Fonte','Medida'],
+      groups+'<tbody><tr class="axis" style="--axis:#f1e7f4"><th scope="rowgroup" colspan="6">Conformidade</th></tr>'+checks+'</tbody>',true)+'</section>';
 }
 function dictionaryDetail(id){
   const reference=getIndicators(state).find(i=>i.id===id);
   if(!reference)return;
   const item=getIndicators(state,unit).find(i=>i.id===id);
   const note=reference.notes?'<p>'+esc(reference.notes)+'</p>':'';
-  const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte</strong> '+esc(dictionarySources[id]??'Não informada')+'</p>'+
-    '<p><strong>Meta de referência R3</strong> '+esc(dictionaryGoal(reference,reference.defaultGoal))+'</p>';
+  const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte</strong> '+esc(dictionarySources[id]??'Não informada')+'</p>';
   if(!item){matrixDialog(reference.name,context+'<p>Não se aplica à unidade selecionada.</p>'+note);return;}
   const monthly=months.map(m=>{
     const enabled=activeIndicators(state,unit,m).some(i=>i.id===id);
