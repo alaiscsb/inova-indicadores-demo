@@ -1,5 +1,21 @@
 # Sistema de Indicadores iNOVA 2027
 
+## Revisão vigente R3 DIR
+
+Fonte: aba INDICADORES de Painel de avaliação dos indicadores de 2027 R3 DIR.xlsx. As seções seguintes preservam o histórico do projeto.
+
+- Financeiro (35): Resultado Operacional Recorrente (20), Precisão da projeção orçamentária (5) e Produção faturada (10).
+- Assistencial (25): Cumprimento da produção contratualizada (10), Mortalidade institucional a partir de 24 h (8) e DRG (7). No CREFES, produção vale 25 e mortalidade e DRG ficam fora da avaliação.
+- Operacional (20): Giro (4), itens críticos de medicamentos (8) e itens críticos de material hospitalar (8).
+- Qualidade e Segurança (20): demais metas contratualizadas pontuadas (12) e metas de qualidade contratualizadas não pontuadas (8).
+- Produção: a nota do indicador é integral somente se todos os componentes ativos cumprirem suas metas. O percentual exibido representa a proporção de componentes que cumpriram a meta. Cada componente cumprido responde pela mesma parcela desse percentual. Se um componente não puder ser avaliado, o resultado fica pendente.
+- Conformidade: desconto de 5 pontos por descumprimento, até 15. Reabertura para ajuste conta como descumprimento para Balancete e KPIH. Indisponibilidade de sistema e diretriz corporativa são situações sem desconto. A conferência final exige evidência.
+- Classificação: 90 ou mais Excelente, de 80 a menos de 90 Bom, de 70 a menos de 80 Satisfatório, de 60 a menos de 70 Insatisfatório e abaixo de 60 Crítico. Os limites comuns foram atribuídos à faixa superior.
+- Validação necessária: a R3 não define a pontuação do resultado operacional entre −3% e menos de −2%, inclusive −3%. O painel mantém a avaliação pendente nessa faixa. A fórmula de medicamentos menciona ×10. O sistema aceita o percentual validado pela área, sem aplicar o multiplicador automaticamente. A fórmula de Produção faturada e as demais fontes constam nas fichas. Os resultados são lançados a partir dos percentuais validados, sem integração automática.
+- Dados locais: a R3 usa nova base com dados demonstrativos compatíveis. Cadastros de acesso e unidades podem ser recuperados da versão anterior. Metas, configurações e lançamentos antigos permanecem acessíveis na versão anterior, no mesmo navegador.
+
+
+
 ## Etapa 1 · configuração por unidade e lançamento mensal
 
 O painel principal anterior e seu conjunto de arquivos permanecem no endereço original. A página de 2027 anterior está arquivada em `inova2027-anterior.html` e na branch `arquivo/inova2027-antes-da-etapa-1`. O novo fluxo tem armazenamento separado. Os registros locais da versão antiga continuam acessíveis ao abrir o arquivo arquivado no mesmo navegador.

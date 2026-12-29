@@ -1,6 +1,6 @@
-import {months,axes,conformity} from './catalog.mjs?v=4';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator} from './domain.mjs?v=8';
-import {demo,withInitialQuarter} from './demo.mjs?v=5';
+import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=r3';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreLevel} from './domain.mjs?v=r3';
+import {demo} from './demo.mjs?v=r3';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
 const $=id=>document.getElementById(id);
@@ -8,29 +8,29 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&
 const format=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2});
 const annualMeanFormat=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmt=(value,unit='')=>typeof value==='number'
-  ?(unit==='R$'?'R$ ':'')+format.format(value)+(unit==='%'?'%':unit==='dias'?' dias':'')
+  ?unit==='situação'?(value===1?'Dentro do orçamento':'Fora do orçamento'):(unit==='R$'?'R$ ':'')+format.format(value)+(unit==='%'?'%':unit==='dias'?' dias':'')
   :value==='NA'?'Não aplicável':'—';
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
 const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Comparativo'],['history','Histórico detalhado'],['matrix','Resumo anual'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
-const storageKey='inova2027-etapa1';
+const storageKey='inova2027-r3';
 const feedback=$('feedback');
 let state, storageWarning='';
-try {const saved=JSON.parse(localStorage.getItem(storageKey));state=saved?withInitialQuarter(saved):demo();}
+try {const saved=JSON.parse(localStorage.getItem(storageKey));state=saved??demo(JSON.parse(localStorage.getItem('inova2027-etapa1')));}
 catch {state=demo();storageWarning='Não foi possível recuperar os dados locais. O exemplo foi aberto em memória.';}
 let unit='CREFES',month='2027-03',view=globalThis.location?.hash==='#ranking'?'ranking':'meeting',configId='giro',dashId='',profile=null,projection=false,componentEdit='',editingAccount='',dashMode='all';
 try {profile=accounts(state).find(a=>a.id===sessionStorage.getItem('inova2027-session'))??null;} catch {}
 
-const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta'].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
+const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta',reopenedForAdjustment].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
 const td=value=>'<td>'+value+'</td>';
 function table(headers,rows,grouped=false){
   return '<div class="tablewrap" tabindex="0"><table><thead><tr>'+headers.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead>'+(grouped?rows:'<tbody>'+rows+'</tbody>')+'</table></div>';
 }
 const row=cells=>'<tr>'+cells.map(td).join('')+'</tr>';
 const columns=(groups,fn)=>groups.map(([label,items,axis])=>'<tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="6" scope="rowgroup">'+esc(label)+'</th></tr>'+items.map(fn).join('')).join('');
-const refs=()=>[...getIndicators(state),...(state.components[unit]??[]).map(c=>({...c,...state.componentVersions?.[key(unit,month,c.id)]}))];
+const refs=()=>[...getIndicators(state,unit),...(state.components[unit]??[]).map(c=>({...c,...state.componentVersions?.[key(unit,month,c.id)]}))];
 const itemName=id=>refs().find(x=>x.id===id)?.name??id;
 function groups(){
   const active=activeIndicators(state,unit,month);
@@ -49,7 +49,7 @@ function input(name,value,label,attrs=''){return '<input name="'+esc(name)+'" ar
 function numericInput(name,value,label){return input(name,typeof value==='number'?value:'',label,'type="text" inputmode="decimal" placeholder="Sem lançamento"');}
 function action(label,kind,id=''){return '<button type="button" data-action="'+kind+'" data-id="'+esc(id)+'">'+esc(label)+'</button>';}
 function configureView(){
-  const item=refs().find(x=>x.id===configId)??getIndicators(state)[0];
+  const item=refs().find(x=>x.id===configId)??getIndicators(state,unit)[0];
   const isComponent=item.id.startsWith('prod-');
   const allowed=months.filter(m=>!isComponent||item.from<=m&&m<=item.to);
   const selected=allowed.includes(month)?month:allowed[0];
@@ -88,7 +88,7 @@ function complianceView(edit){
   return '<section class="card"><h3>Itens de conformidade</h3>'+conformity.map(id=>{
     const item=state.compliance[key(unit,month,id)]??{status:'Pendente',evidence:''};
     if(!edit)return '<p>'+esc(id)+' · '+chip(item.status)+' <small>'+esc(item.evidence)+'</small></p>';
-    return '<form class="controls subhead" data-form="compliance" data-id="'+esc(id)+'"><div><label>'+esc(id)+'</label><select name="status">'+['Pendente','Cumpriu','Não cumpriu','Não aplicável'].map(x=>option(x,x,item.status)).join('')+'</select></div><label>Referência da evidência'+input('evidence',item.evidence,'Referência da evidência','maxlength="240"')+'</label><button>Salvar</button></form>';
+    return '<form class="controls subhead" data-form="compliance" data-id="'+esc(id)+'"><div><label>'+esc(id)+'</label><select name="status">'+complianceOptions(id).map(x=>option(x,x,item.status)).join('')+'</select></div><label>Referência da evidência'+input('evidence',item.evidence,'Referência da evidência','maxlength="240"')+'</label><button>Salvar</button></form>';
   }).join('')+'</section>';
 }
 function launchView(){
@@ -97,7 +97,11 @@ function launchView(){
   const fields=item=>{
     const id=item.id;
     const e=entry(state,unit,month,id),score=evaluation(state,unit,month,id);
-    return row([esc(item.name),esc(fmt(score.goal,item.measure)),id==='producao'?esc(fmt(score.result,'%')):numericInput('value-'+id,e.value,'Resultado de '+item.name),
+    const resultInput=item.measure==='situação'
+      ?'<select name="value-'+esc(id)+'" aria-label="Resultado de '+esc(item.name)+'">'+
+        option('','Sem lançamento',String(e.value??''))+option('1','Dentro do orçamento',String(e.value))+option('0','Fora do orçamento',String(e.value))+'</select>'
+      :numericInput('value-'+id,e.value,'Resultado de '+item.name);
+    return row([esc(item.name)+(item.notes?'<small class="row-note muted" style="display:block">'+esc(item.notes)+'</small>':''),esc(fmt(score.goal,item.measure)),id==='producao'?esc(fmt(score.result,'%')):resultInput,
       input('evidence-'+id,e.evidence,'Referência da evidência de '+item.name,'maxlength="240"'),
       '<label class="inline"><input type="checkbox" name="na-'+id+'"'+(e.value==='NA'?' checked':'')+'>Não aplicável</label>',
       chip(e.state)+(e.reason?'<div class="row-note muted">'+esc(e.reason)+'</div>':'')]);
@@ -118,7 +122,7 @@ function scoreCard(){
   const metric=(label,value,icon,style='',axis=null)=>'<div class="metric '+style+'"><label><span aria-hidden="true">'+icon+'</span> '+esc(label)+'</label>'+
     (axis===null?'<b>'+esc(value)+'</b>':'<button type="button" data-action="score-detail" data-id="'+axis+'"><b>'+esc(value)+'</b></button>')+'</div>';
   return '<div class="score-strip">'+metric('Nota bruta',fmt(t.base)+' / 100','▤')+metric('Conformidade',t.base===null?'—':String(t.discount?-t.discount:0),'✓')+
-    metric(t.ready?'Nota final':'Nota parcial',fmt(t.final)+' / 100','★','score-primary','')+
+    metric(t.ready?'Nota final · '+scoreLevel(t.final):'Nota parcial',fmt(t.final)+' / 100','★','score-primary','')+
     axes.map(([label,max],i)=>metric(label,(t.scored?fmt(t.scores[i]):'—')+' / '+max,['◈','✚','▦','◉'][i],'score-axis axis-'+i,i)).join('')+'</div>';
 }
 function reportView(edit){
@@ -166,7 +170,7 @@ function resultTrend(item,forMonth=m=>activeIndicators(state,unit,m).some(i=>i.i
 }
 function meetingView(){
   const previous=previousMonth();
-  const applicable=getIndicators(state).filter(i=>[month,previous].some(m=>m&&activeIndicators(state,unit,m).some(x=>x.id===i.id)));
+  const applicable=getIndicators(state,unit).filter(i=>[month,previous].some(m=>m&&activeIndicators(state,unit,m).some(x=>x.id===i.id)));
   const productionMonths=new Map(months.filter(m=>m<=month&&activeIndicators(state,unit,m).some(i=>i.id==='producao'))
     .map(m=>[m,production(state,unit,m).components]));
   const componentById=new Map([...(productionMonths.get(previous)??[]),...(productionMonths.get(month)??[])].map(c=>[c.id,c]));
@@ -201,7 +205,7 @@ function meetingView(){
     '</section>'+complianceView(false);
 }
 function detail(id){
-  const item=getIndicators(state).find(x=>x.id===id);
+  const item=getIndicators(state,unit).find(x=>x.id===id);
   if(!item)return;
   let content='<h2>'+esc(item.name)+'</h2><p>'+esc(unit+' · '+period(month))+'</p>';
   if(id==='producao'){
@@ -282,7 +286,7 @@ function monthlyStandings(competence){
   });
 }
 function scoreMark(value,suffix='',formatValue=fmt){
-  return value===null?'—':'<strong class="'+(value<70?'score-below':'score-value')+'">'+esc(formatValue(value)+suffix)+'</strong>';
+  return value===null?'—':'<strong class="'+(value<70?'score-below':'score-value')+'" title="'+scoreLevel(value)+'">'+esc(formatValue(value)+suffix)+'</strong>';
 }
 function ranking(){
   const scoped=unitScope(profile,getUnits(state));
@@ -335,7 +339,7 @@ function pendingView(){
     return {id,name,targets:items.filter(i=>target(state,id,month,i.id)===null).length,
       entries:items.filter(i=>evaluation(state,id,month,i.id).result===null).length,
       review:items.filter(i=>entry(state,id,month,i.id).state!=='Aprovado').length,
-      conformity:conformity.filter(i=>{const c=state.compliance[key(id,month,i)];return !c?.evidence||!['Cumpriu','Não cumpriu'].includes(c.status);}).length,
+      conformity:conformity.filter(i=>{const c=state.compliance[key(id,month,i)];return !c?.evidence||!['Cumpriu','Não cumpriu',reopenedForAdjustment,...complianceExceptions].includes(c.status);}).length,
       configured:items.length};
   });
   return '<section class="card"><h3>Pendências por unidade</h3>'+
@@ -350,7 +354,7 @@ function productionToggle(id,label,iconOnly=false){
 }
 function historyView(){
   const periods=months.filter(m=>m===month||activeIndicators(state,unit,m).some(i=>evaluation(state,unit,m,i.id).result!==null));
-  const indicators=getIndicators(state).filter(i=>periods.some(m=>activeIndicators(state,unit,m).some(x=>x.id===i.id)));
+  const indicators=getIndicators(state,unit).filter(i=>periods.some(m=>activeIndicators(state,unit,m).some(x=>x.id===i.id)));
   const components=(state.components[unit]??[]).filter(c=>periods.some(m=>activeComponents(state,unit,m).some(x=>x.id===c.id)));
   if(!indicators.length)return '<section class="card"><h3>Sem indicadores no histórico desta unidade</h3></section>';
   const monthCell=(m,html)=>'<td'+(m===month?' class="history-selected"':'')+'>'+html+'</td>';
@@ -395,7 +399,7 @@ function matrixDetails(name,m,goal,measure,score,status){
 }
 function monthlyMatrix(){
   const active=new Map(months.map(m=>[m,new Set(activeIndicators(state,unit,m).map(i=>i.id))]));
-  const indicators=getIndicators(state).filter(i=>months.some(m=>active.get(m).has(i.id)));
+  const indicators=getIndicators(state,unit).filter(i=>months.some(m=>active.get(m).has(i.id)));
   const header=months.map(m=>'<th scope="col"'+(m===month?' class="matrix-selected" aria-current="date"':'')+'>'+m.slice(5)+'/2027</th>').join('');
   const cell=(m,value,status='',details='')=>'<td class="'+status+(m===month?' matrix-selected':'')+'"'+
     (details?' tabindex="0" data-matrix-tooltip="'+esc(details)+'"':'')+'>'+value+
@@ -431,7 +435,7 @@ function monthlyMatrix(){
   }).join('');
   const complianceRows=conformity.map(id=>'<tr><th scope="row">'+esc(id)+'</th>'+months.map(m=>{
     const status=state.compliance[key(unit,m,id)]?.status;
-    const tone=status==='Cumpriu'?'matrix-met':status==='Não cumpriu'?'matrix-missed':status==='Não aplicável'?'matrix-exempt':'';
+    const tone=status==='Cumpriu'?'matrix-met':['Não cumpriu',reopenedForAdjustment].includes(status)?'matrix-missed':['Não aplicável',...complianceExceptions].includes(status)?'matrix-exempt':'';
     return cell(m,esc(status??'—'),tone);
   }).join('')+'</tr>').join('');
   const complianceSummary=months.map(m=>{
@@ -481,7 +485,7 @@ function matrixDialog(title,content){
   dialog.showModal();
 }
 function matrixDetail(id){
-  const indicator=getIndicators(state).find(item=>item.id===id);
+  const indicator=getIndicators(state,unit).find(item=>item.id===id);
   const components=indicator?null:matrixProduction();
   const item=indicator??[...components.values()].flat().find(c=>c.id===id);
   if(!item)return;
@@ -492,7 +496,7 @@ function matrixDetail(id){
     return row([esc(period(m)),configured?esc(fmt(configured.goal,configured.measure)):'—']);
   }).join('');
   const weight=indicator?fmt(item.weight)+' pontos':'Sem peso individual';
-  matrixDialog(item.name,'<p><strong>Peso:</strong> '+weight+'</p>'+table(['Competência','Meta'],values));
+  matrixDialog(item.name,'<p><strong>Peso:</strong> '+weight+'</p>'+(item.notes?'<p>'+esc(item.notes)+'</p>':'')+table(['Competência','Meta'],values));
 }
 function productionSetup(){
   const list=state.components[unit]??[];
