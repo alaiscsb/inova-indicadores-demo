@@ -175,7 +175,7 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .matrix-scroll::-webkit-scrollbar{height:15px}
 .matrix-scroll::-webkit-scrollbar-track{background:#e8eef7}
 .matrix-scroll::-webkit-scrollbar-thumb{background:#637ea9;border:2px solid #e8eef7;border-radius:8px}
-.monthly-matrix{width:100%;min-width:1410px;border-collapse:separate;border-spacing:0;font-size:clamp(13px,1vw,16px)}
+.monthly-matrix{width:100%;min-width:1510px;border-collapse:separate;border-spacing:0;font-size:clamp(14px,1.12vw,18px)}
 .monthly-matrix :is(th,td){padding:4px 6px;line-height:1.14;border-bottom:1px solid #dfe6ee;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 .monthly-matrix thead th{background:var(--inova-navy);color:#fff}
 .monthly-matrix th:first-child{position:sticky;left:0;z-index:2;text-align:left;min-width:185px}
@@ -216,3 +216,9 @@ body.is-monthly-matrix .layout main{padding-block:8px}
 .monthly-matrix #matrix-production :is(th,td){padding-block:6px}
 .monthly-matrix #matrix-production td.matrix-met{background:#c5e5ce;color:#145334}
 .monthly-matrix .matrix-production td.matrix-met{background:#addbbc;color:#10472b}
+
+.matrix-scroll-top{position:sticky;top:67px;z-index:3;background:#e8eef7;border-bottom:1px solid var(--inova-line)}
+.matrix-scroll-top>div{height:1px}
+.monthly-matrix #matrix-production td.matrix-missed{background:#f5ccd3;color:#832639}
+.monthly-matrix .matrix-production td.matrix-missed{background:#f1b6c1;color:#711c30}
+@media(max-width:700px){.matrix-scroll-top{top:0}}

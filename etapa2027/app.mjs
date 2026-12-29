@@ -445,10 +445,30 @@ function monthlyMatrix(){
     const t=totals(state,unit,m,conformity);
     return cell(m,scoreMark(t.final)+(t.final!==null&&!t.ready?' <abbr title="Nota parcial">P</abbr>':''));
   }).join('');
-  return '<section class="matrix-panel"><div class="matrix-scroll" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><thead><tr><th scope="col">Indicador</th>'+
+  return '<section class="matrix-panel"><div class="matrix-scroll matrix-scroll-top" tabindex="0" aria-label="Rolar os meses da matriz" hidden><div aria-hidden="true"></div></div><div class="matrix-scroll matrix-scroll-table" tabindex="0" aria-label="Resultados mensais por indicador"><table class="monthly-matrix"><thead><tr><th scope="col">Indicador</th>'+
     header+'</tr></thead>'+(rows||'<tbody><tr><td colspan="13">Sem indicadores configurados para a unidade.</td></tr></tbody>')+
     complianceGroup+'<tfoot><tr><th scope="row">Nota final</th>'+totalsRow+'</tr></tfoot></table></div>'+
     '<div class="matrix-footer"><div class="matrix-legend"><span class="matrix-met">Atingiu</span><span class="matrix-missed">Não atingiu</span><span class="matrix-exempt">Não aplicável</span><span>— Sem resultado</span><span>P Parcial</span></div></div></section>';
+}
+let matrixScrollObserver;
+function syncMatrixScroll(){
+  matrixScrollObserver?.disconnect();
+  const top=$('content').querySelector('.matrix-scroll-top');
+  if(!top)return;
+  const bottom=$('content').querySelector('.matrix-scroll-table');
+  const table=bottom.querySelector('table');
+  const measure=()=>{
+    top.firstElementChild.style.width=bottom.scrollWidth+'px';
+    top.hidden=bottom.scrollWidth<=bottom.clientWidth;
+    top.scrollLeft=bottom.scrollLeft;
+  };
+  const sync=(from,to)=>{if(to.scrollLeft!==from.scrollLeft)to.scrollLeft=from.scrollLeft;};
+  top.addEventListener('scroll',()=>sync(top,bottom));
+  bottom.addEventListener('scroll',()=>sync(bottom,top));
+  matrixScrollObserver=new ResizeObserver(measure);
+  matrixScrollObserver.observe(bottom);
+  matrixScrollObserver.observe(table);
+  measure();
 }
 function matrixProduction(){
   return new Map(months.filter(m=>activeIndicators(state,unit,m).some(i=>i.id==='producao'))
@@ -545,6 +565,7 @@ function render(){
     (showScope?contextControls(scoped):'')+'</div>'+statusControls+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','meeting')+'</section>':
     {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
+  syncMatrixScroll();
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
   if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
   if(view==='history'){
