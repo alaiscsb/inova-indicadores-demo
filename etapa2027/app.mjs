@@ -13,14 +13,15 @@ const fmt=(value,unit='')=>typeof value==='number'
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
-const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['meeting','Comparativo'],['history','Histórico detalhado'],['matrix','Resumo anual'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
+const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['history','Apresentação de indicadores'],['matrix','Apresentação resumida'],['dashboard','Dashboard'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
+const presentationViews=['history','matrix','ranking'];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-r3';
 const feedback=$('feedback');
 let state, storageWarning='';
 try {const saved=JSON.parse(localStorage.getItem(storageKey));state=saved??demo(JSON.parse(localStorage.getItem('inova2027-etapa1')));}
 catch {state=demo();storageWarning='Não foi possível recuperar os dados locais. O exemplo foi aberto em memória.';}
-let unit='CREFES',month='2027-03',view=globalThis.location?.hash==='#ranking'?'ranking':'meeting',configId='giro',dashId='',profile=null,projection=false,componentEdit='',editingAccount='',dashMode='all';
+let unit='CREFES',month='2027-03',view=globalThis.location?.hash==='#ranking'?'ranking':'history',configId='giro',dashId='',profile=null,projection=false,componentEdit='',editingAccount='',dashMode='all';
 try {profile=accounts(state).find(a=>a.id===sessionStorage.getItem('inova2027-session'))??null;} catch {}
 
 const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta',reopenedForAdjustment].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
@@ -569,7 +570,7 @@ function scoreExplanation(axis){
   $('detail').showModal();
 }
 function viewAllowed(id){
-  return ['meeting','history','matrix','dashboard','ranking'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
+  return [...presentationViews,'dashboard'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
     (id==='review'?allowed(profile,'review')||allowed(profile,'compliance'):allowed(profile,id));
 }
 function render(){
@@ -582,7 +583,7 @@ function render(){
   const scoped=unitScope(profile,getUnits(state));
   if(!scoped.some(([id])=>id===unit))unit=scoped[0]?.[0]??'';
   const visible=views.filter(([id])=>viewAllowed(id));
-  if(!viewAllowed(view))view='meeting';
+  if(!viewAllowed(view))view='history';
   $('layout').classList.toggle('is-ranking',view==='ranking');
   document.body.classList.toggle('is-ranking',view==='ranking');
   document.body.classList.toggle('projection',projection);
@@ -591,7 +592,7 @@ function render(){
   document.body.classList.toggle('is-detailed-history',view==='history');
   const modules=[
     ['Operação',[['launch','▤'],['config','⊞'],['review','✓'],['pending','◷'],['production','▦']]],
-    ['Apresentação',[['meeting','◫'],['history','▤'],['matrix','▦'],['dashboard','▥'],['ranking','≡']]],
+    ['Apresentação',[['history','▤'],['matrix','▦'],['dashboard','▥'],['ranking','≡']]],
     ['Sistema',[['admin','⚙']]]
   ];
   const nameById=new Map(visible);
@@ -599,9 +600,9 @@ function render(){
     const links=items.filter(([id])=>nameById.has(id)).map(([id,icon])=>'<button type="button" data-action="view" data-id="'+id+'" class="'+(id===view?'active':'')+'"'+(id===view?' aria-current="page"':'')+'><span aria-hidden="true">'+icon+'</span>'+esc(nameById.get(id))+'</button>').join('');
     return links?'<div class="nav-group"><p>'+group+'</p>'+links+'</div>':'';
   }).join('');
-  const presentation=['meeting','history','matrix','ranking'].includes(view);
+  const presentation=presentationViews.includes(view);
   const presentationTabs=presentation?'<div class="presentation-switch" aria-label="Apresentação">'+
-    ['meeting','history','matrix','ranking'].map(id=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+esc(nameById.get(id))+'</button>').join('')+
+    presentationViews.map(id=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+esc(nameById.get(id))+'</button>').join('')+
     action(projection?'Sair da projeção':'Projetar','project')+'</div>':'';
   const status=competenceState(state,unit,month);
   const statusControls=view==='review'?'<div class="controls competence-controls">'+
@@ -612,7 +613,7 @@ function render(){
     status!=='Aberta'&&profile.role==='qualidade'&&['config','production'].includes(view);
   $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
     (showScope?contextControls(scoped):'')+'</div>'+scoreLegend()+statusControls+
-    (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','meeting')+'</section>':
+    (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','history')+'</section>':
     {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,ranking,pending:pendingView,admin:adminView}[view]());
   syncMatrixScroll();
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
@@ -748,7 +749,7 @@ document.addEventListener('click',e=>{
       const reason=id==='Aberta'?prompt('Justificativa para reabrir a competência'):'';if(reason===null)return;
       commit(s=>changeCompetence(s,unit,month,id,reason,conformity),'Estado da competência atualizado.');
     }
-    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!['meeting','history','matrix','ranking'].includes(view))projection=false;message('');render();}}
+    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!presentationViews.includes(view))projection=false;message('');render();}}
     if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
     if(op==='matrix-detail'&&view==='matrix')matrixDetail(id);
     if(op==='detail')detail(id);
