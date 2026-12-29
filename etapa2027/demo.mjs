@@ -1,7 +1,7 @@
 import {emptyState,key,getIndicators} from './domain.mjs?v=r3-labels';
 import {months,units,conformity} from './catalog.mjs?v=r3-labels';
 
-// Referência de composição: produção por unidade nas tabelas de 2025/2026.
+// Metas mensais de referência: avaliação de outubro de 2026 por unidade.
 const previousComponentIds={
   CREFES:['prod-cr-consultas','prod-cr-sessoes'],HABF:['prod-ha-cirurgias','prod-ha-sadt'],
   HEC:['prod-hec-cir','prod-hec-saidas'],HDDS:['prod-hdds-urg','prod-hdds-cir'],
@@ -9,41 +9,42 @@ const previousComponentIds={
 };
 const productionFixtures={
   CREFES:[
-    ['prod-cr-consultas','Consultas médicas e não médicas',5500,'consultas'],
-    ['prod-cr-reab','Consultas em reabilitação',800,'consultas'],
-    ['prod-cr-aparelhos','Concessão de aparelhos auditivos',250,'concessões'],
-    ['prod-cr-meios','Concessão de meios auxiliares de locomoção',500,'concessões'],
-    ['prod-cr-saidas','Saídas hospitalares',20,'saídas']
+    ['prod-cr-consultas','Consultas médicas e não médicas',5581,'consultas'],
+    ['prod-cr-reab','Consultas em reabilitação',813,'consultas'],
+    ['prod-cr-aparelhos','Concessão de aparelhos auditivos',253,'concessões'],
+    ['prod-cr-meios','Concessão de meios auxiliares de locomoção',506,'concessões'],
+    ['prod-cr-saidas','Saídas hospitalares',19,'saídas']
   ],
   HABF:[
-    ['prod-ha-cirurgias','Cirurgias realizadas',400,'cirurgias'],
-    ['prod-ha-consultas','Consultas ambulatoriais',1400,'consultas'],
-    ['prod-ha-saidas','Saídas hospitalares',500,'saídas']
+    ['prod-ha-cirurgias','Cirurgias realizadas',409,'cirurgias'],
+    ['prod-ha-consultas','Consultas ambulatoriais',1431,'consultas'],
+    ['prod-ha-saidas','Saídas hospitalares',480,'saídas']
   ],
   HEC:[
-    ['prod-hec-cir','Cirurgias realizadas',350,'cirurgias'],
-    ['prod-hec-consultas','Consultas ambulatoriais',1900,'consultas'],
-    ['prod-hec-sadt','SADT Externo',800,'exames'],
-    ['prod-hec-saidas','Saídas hospitalares',250,'saídas']
+    ['prod-hec-cir','Cirurgias realizadas',336,'cirurgias'],
+    ['prod-hec-consultas','Consultas ambulatoriais',1919,'consultas'],
+    ['prod-hec-sadt','SADT Externo',765,'exames'],
+    ['prod-hec-saidas','Saídas hospitalares',257,'saídas']
   ],
   HDDS:[
-    ['prod-hdds-cir','Cirurgias realizadas',550,'cirurgias'],
-    ['prod-hdds-consultas','Consultas ambulatoriais',5500,'consultas'],
-    ['prod-hdds-sadt','SADT Externo',850,'exames'],
-    ['prod-hdds-saidas','Saídas hospitalares',750,'saídas']
+    ['prod-hdds-cir','Cirurgias realizadas',545,'cirurgias'],
+    ['prod-hdds-consultas','Consultas ambulatoriais',5495,'consultas'],
+    ['prod-hdds-sadt','SADT Externo',810,'exames'],
+    ['prod-hdds-saidas','Saídas hospitalares',763,'saídas']
   ],
   HESA:[
-    ['prod-hesa-cir','Cirurgias realizadas',450,'cirurgias'],
-    ['prod-hesa-consultas','Consultas ambulatoriais',950,'consultas'],
-    ['prod-hesa-saidas','Saídas hospitalares',550,'saídas']
+    ['prod-hesa-cir','Cirurgias realizadas',468,'cirurgias'],
+    ['prod-hesa-consultas','Consultas ambulatoriais',926,'consultas'],
+    ['prod-hesa-saidas','Saídas hospitalares',569,'saídas']
   ]
 };
-const productionRevision=1;
+const productionRevision=2;
 export function refreshDemoProduction(saved){
   if(saved.productionRevision===productionRevision)return saved;
   const current=demo();
   const updated=structuredClone(saved);
-  for(const [unit,ids] of Object.entries(previousComponentIds)){
+  for(const [unit,fixtures] of Object.entries(productionFixtures)){
+    const ids=saved.productionRevision===1?fixtures.map(([id])=>id):previousComponentIds[unit];
     const components=saved.components?.[unit]??[];
     const edited=(saved.audit??[]).some(e=>e.unit===unit&&(e.item==='producao'||e.item==='Competência'||e.item?.startsWith('prod-')));
     if(edited||components.length!==ids.length||!ids.every(id=>components.some(c=>c.id===id)))continue;
@@ -80,6 +81,9 @@ export function demo(previous){
   for(const [unitIndex,[unit]] of units.entries()){
     const examples=productionFixtures[unit];
     s.components[unit]=examples.map(([id,name,,measure])=>({id,name,measure,from:months[0],to:months.at(-1)}));
+    for(const month of months){
+      for(const [id,,goal] of examples)s.targets[key(unit,month,id)]=goal;
+    }
     for(const [j,m] of months.slice(0,10).entries()){
       for(const [i,item] of getIndicators(s,unit).entries()){
         const k=key(unit,m,item.id);
@@ -88,9 +92,8 @@ export function demo(previous){
         s.targets[k]=item.defaultGoal;
         s.entries[k]={value:exampleResult(item,miss,unitIndex+j),state:'Aprovado',evidence:'Relatório mensal consolidado',reason:''};
       }
-      for(const [i,[id,,base]] of examples.entries()){
-        const k=key(unit,m,id),goal=Math.round(base*(1+j*.07));
-        s.targets[k]=goal;
+      for(const [i,[id,,goal]] of examples.entries()){
+        const k=key(unit,m,id);
         s.entries[k]={value:Math.floor(goal*((unitIndex+j)%3===0&&i===0?.92:1.04)),state:'Aprovado',evidence:'Produção consolidada',reason:''};
       }
       for(const [i,item] of conformity.entries()){

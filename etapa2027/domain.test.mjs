@@ -119,3 +119,16 @@ test('atualiza componentes da demonstração e preserva unidade com produção e
   assert.deepEqual(updated.components.HABF,prior.components.HABF);
   assert.strictEqual(refreshDemoProduction(updated),updated);
 });
+
+test('mantém as metas de produção de outubro de 2026 nas competências de 2027',()=>{
+  const saved=demo();
+  saved.productionRevision=1;
+  saved.targets['CREFES|2027-01|prod-cr-consultas']=5500;
+  const s=refreshDemoProduction(saved);
+  const expected={CREFES:[5581,813,253,506,19],HABF:[409,1431,480],HEC:[336,1919,765,257],HDDS:[545,5495,810,763],HESA:[468,926,569]};
+  for(const [unit,goals] of Object.entries(expected)){
+    for(const month of months){
+      assert.deepEqual(activeComponents(s,unit,month).map(c=>target(s,unit,month,c.id)),goals);
+    }
+  }
+});

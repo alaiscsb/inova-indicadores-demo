@@ -1,6 +1,6 @@
 import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=r3-labels';
 import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=r3-labels';
-import {demo,refreshDemoProduction} from './demo.mjs?v=r3-producao';
+import {demo,refreshDemoProduction} from './demo.mjs?v=r3-metas-2026';
 import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
 
 const $=id=>document.getElementById(id);
