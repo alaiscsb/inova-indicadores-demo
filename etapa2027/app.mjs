@@ -221,7 +221,7 @@ function meetingView(){
 function detail(id){
   const item=getIndicators(state,unit).find(x=>x.id===id);
   if(!item)return;
-  let content='<h2>'+esc(item.name)+'</h2><p>'+esc(unit+' · '+period(month))+'</p>';
+  let content='<h2>'+esc(item.name)+'</h2><p>'+esc(unit+' · '+period(month))+'</p>'+presentationIndicatorRules(item);
   if(id==='producao'){
     const {components}=production(state,unit,month);
     content+=table(['Componente','Meta','Realizado','Cumprimento','Contribuição'],components.map(c=>row([
@@ -556,7 +556,8 @@ function matrixDetail(id){
     return row([esc(period(m)),configured?esc(fmt(configured.goal,configured.measure)):'—']);
   }).join('');
   const weight=indicator?fmt(item.weight)+' pontos':'Sem peso individual';
-  matrixDialog(item.name,'<p><strong>Peso:</strong> '+weight+'</p>'+(item.notes?'<p>'+esc(item.notes)+'</p>':'')+table(['Competência','Meta'],values));
+  const rules=indicator?presentationIndicatorRules(item):'';
+  matrixDialog(item.name,'<p><strong>Peso:</strong> '+weight+'</p>'+rules+table(['Competência','Meta'],values));
 }
 function productionSetup(){
   const list=state.components[unit]??[];
@@ -621,15 +622,14 @@ function dictionaryMetadata(id){
 function dictionarySource(id){
   return (dictionaryMetadata(id).source??dictionarySources[id])||'Não informada';
 }
-function dictionaryFields(id,defaultCriteria){
+function dictionaryFields(id,defaultCriteria,{editable=true}={}){
   const saved=dictionaryMetadata(id);
   const formula=saved.formula??dictionaryFormulas[id]??'';
   const legacyOperationalCriteria="20 pts a partir de 0%; 15 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −3%. De −3% a menos de −2%, a regra aguarda definição.";
   const savedCriteria=id==='operacional'&&saved.criteria?.replace(/\s+/g,' ').trim()===legacyOperationalCriteria?'':saved.criteria;
   const criteria=savedCriteria||defaultCriteria;
   const field=(name,label,value,limit)=>'<label>'+label+'<textarea name="'+name+'" rows="2" maxlength="'+limit+'">'+esc(value)+'</textarea></label>';
-  const admin=allowed(profile,'admin');
-  const editor=admin?'<details class="dictionary-editor"><summary>Editar ficha</summary>'+
+  const editor=editable&&allowed(profile,'admin')?'<details class="dictionary-editor"><summary>Editar ficha</summary>'+
     '<form data-form="dictionary-metadata" data-id="'+esc(id)+'">'+
     '<p class="muted">O texto da ficha vale para todas as unidades.</p>'+
     field('source','Fonte',saved.source??dictionarySources[id]??'',150)+
@@ -643,6 +643,11 @@ function dictionaryFields(id,defaultCriteria){
     :id==='producao'?'<p class="muted">Cada componente atinge a meta quando o realizado é igual ou superior à sua meta individual.</p>':'';
   return (formula?'<h3>Fórmula</h3><p>'+esc(formula)+'</p>'+formulaNote:'')+
     '<h3>Critério de pontuação</h3><p>'+esc(criteria)+'</p>'+editor;
+}
+function presentationIndicatorRules(item){
+  const goal=target(state,unit,month,item.id);
+  return '<p><strong>Fonte</strong> '+esc(dictionarySource(item.id))+'</p>'+
+    dictionaryFields(item.id,dictionaryCriteria(item,goal),{editable:false});
 }
 function dictionaryView(){
   const unitItems=new Map(getIndicators(state,unit).map(i=>[i.id,i]));
