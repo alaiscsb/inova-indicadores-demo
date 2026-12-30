@@ -81,16 +81,16 @@ test('revisão de componente preserva a descrição anterior',()=>{
   assert.equal(activeComponents(s,u,months[2])[0].name,'Consultas revisadas');
 });
 
-test('R3 aplica pesos por unidade e deixa a faixa operacional indefinida sem nota',()=>{
+test('R5 aplica os pesos e as faixas do Resultado Operacional',()=>{
   const s=demo(),m='2027-03',u='CREFES';
   assert.equal(getIndicators(s,u).find(i=>i.id==='producao').weight,25);
   assert.equal(getIndicators(s,'HEC').find(i=>i.id==='producao').weight,10);
   assert.ok(!activeIndicators(s,u,m).some(i=>['mortalidade','drg'].includes(i.id)));
-  for(const [value,points] of [[0,20],[-1,15],[-2,5],[-2.5,null],[-3,null],[-3.01,0]]){
+  for(const [value,points] of [[0,20],[-0.01,10],[-1,10],[-1.01,5],[-2,5],[-2.01,0],[-3,0]]){
     setEntry(s,u,m,'operacional',{value});
     assert.equal(evaluation(s,u,m,'operacional').points,points);
   }
-  assert.deepEqual([90,80,70,60,59].map(scoreLevel),['Excelente','Bom','Satisfatório','Insatisfatório','Crítico']);
+  assert.deepEqual([91,90.5,80,70,60].map(scoreLevel),['Excelente','Bom','Satisfatório','Insatisfatório','Crítico']);
 });
 
 test('R3 desconta 5 por item e aceita exceções com evidência',()=>{
