@@ -1,4 +1,5 @@
-import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry} from './dictionary-storage.mjs?v=1';
+import {unitPayload,operationalState,loadOperations,saveOperations} from './operations-storage.mjs?v=1';
+import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry,signIn} from './dictionary-storage.mjs?v=2';
 import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5c';
 import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,saveCompliance,totals,competenceState,sendCompetence,wasSent,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-envio1';
 import {demo,refreshDemoProduction} from './demo.mjs?v=2027-envio1';
@@ -18,6 +19,7 @@ const views=[['launch','Lançamento mensal'],['config','Configuração de metas'
 const presentationViews=['history','matrix','ranking'];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-r3';
+let operationalSession=null,operationalWrite=false;
 let sharedDictionary = {};
 let dictionaryLoadError = false;
 async function refreshDictionary(){
@@ -51,13 +53,39 @@ function groups(){
   return axes.map(([label,weight],i)=>[label+' · '+weight+' pontos',active.filter(x=>x.axis===i),i]).filter(([,items])=>items.length);
 }
 function message(value,error=false){feedback.className='statusline'+(error?' error':'');feedback.textContent=value;}
-function commit(change,label){
+async function commit(change,label,reason=''){
+  if(operationalSession){
+    if(operationalWrite)throw Error('Aguarde a gravação em andamento.');
+    const session=operationalSession,selectedUnit=unit;
+    const updated=structuredClone(state);
+    change(updated);
+    operationalWrite=true;
+    try{
+      const revision=await saveOperations(session.token,selectedUnit,session.revisions.get(selectedUnit)??0,unitPayload(updated,selectedUnit),reason);
+      if(operationalSession!==session)return;
+      session.revisions.set(selectedUnit,revision);
+      state=updated;
+      try{
+        await reloadOperations(session);
+        if(operationalSession===session){render();message('Alterações gravadas no Supabase.');}
+      }catch{
+        if(operationalSession===session){render();message('Alterações gravadas. Use Atualizar dados para sincronizar o histórico.');}
+      }
+    }finally{operationalWrite=false;}
+    return;
+  }
   const updated=structuredClone(state);
   change(updated);
   localStorage.setItem(storageKey,JSON.stringify(updated));
   state=updated;
   render();
   message(label);
+}
+async function reloadOperations(session){
+  const snapshot=await loadOperations(session.token);
+  if(operationalSession!==session)return;
+  session.revisions=new Map(snapshot.units.map(row=>[row.unit_id,row.revision]));
+  state=operationalState(demo(),snapshot);
 }
 function input(name,value,label,attrs=''){return '<input name="'+esc(name)+'" aria-label="'+esc(label)+'" value="'+esc(value??'')+'" '+attrs+'>';}
 function numericInput(name,value,label){return input(name,typeof value==='number'?value:'',label,'type="text" inputmode="decimal" placeholder="Sem lançamento"');}
@@ -702,6 +730,7 @@ function dictionaryCompliance(index){
     dictionaryFields(key,criteria));
 }
 function viewAllowed(id){
+  if(operationalSession&&id==='admin')return false;
   return [...presentationViews,'dashboard','dictionary'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
     allowed(profile,id);
 }
@@ -710,7 +739,7 @@ function render(){
   $('application').hidden=!profile;
   $('login-account').innerHTML=accounts(state).map(p=>option(p.id,p.name,'admin')).join('');
   if(!profile)return;
-  profile=accounts(state).find(a=>a.id===profile.id)??profile;
+  if(!operationalSession)profile=accounts(state).find(a=>a.id===profile.id)??profile;
   $('session-role').textContent=roles[profile.role].label;
   const scoped=unitScope(profile,getUnits(state));
   if(!scoped.some(([id])=>id===unit))unit=scoped[0]?.[0]??'';
@@ -739,10 +768,10 @@ function render(){
   const status=competenceState(state,unit,month);
   const showScope=!['ranking','admin'].includes(view);
   const blocked=status==='Fechada'&&['config','production'].includes(view);
-  $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
+  $('content').innerHTML=(operationalSession?'<p class="muted">Dados compartilhados · '+action('Atualizar dados','refresh-operations')+'</p>':'')+presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
     (showScope?contextControls(scoped):'')+'</div>'+scoreLegend()+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','history')+'</section>':
-    {launch:launchView,config:configureView,production:productionSetup,meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,dictionary:()=>(dictionaryLoadError?'<p role="status">Não foi possível carregar as fichas compartilhadas. Recarregue a página para tentar novamente.</p>':'')+dictionaryView(),ranking,pending:pendingView,admin:adminView}[view]());
+    {launch:launchView,config:configureView,production:productionSetup,meeting:meetingView,history:()=>historyView()+(operationalSession?auditView():''),matrix:monthlyMatrix,dashboard,dictionary:()=>(dictionaryLoadError?'<p role="status">Não foi possível carregar as fichas compartilhadas. Recarregue a página para tentar novamente.</p>':'')+dictionaryView(),ranking,pending:pendingView,admin:adminView}[view]());
   syncMatrixScroll();
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
   if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
@@ -767,12 +796,29 @@ document.addEventListener('submit',async e=>{
   const data=Object.fromEntries(new FormData(form));
   const id=form.dataset.id;
   try{
+    if(kind==='operations-login'){
+      const button=form.querySelector('button');
+      if(button.disabled)return;
+      button.disabled=true;
+      try{
+        const token=await signIn(data.email,data.password);
+        const snapshot=await loadOperations(token);
+        const session={token,localState:state,revisions:new Map(snapshot.units.map(row=>[row.unit_id,row.revision]))};
+        state=operationalState(demo(),snapshot);
+        operationalSession=session;
+        profile={id:'operational',role:snapshot.role,unit:snapshot.unit};
+        view=allowed(profile,'launch')?'launch':'history';
+        render();
+      }finally{button.disabled=false;form.elements.password.value='';}
+      return;
+    }
     if(kind==='login'){
       profile=accounts(state).find(p=>p.id===data.account)??null;
       if(!profile)throw Error('Selecione um acesso.');
       sessionStorage.setItem('inova2027-session',profile.id);render();return;
     }
     if(!profile)throw Error('Entre para continuar.');
+    if(operationalSession&&['account','add-unit','add-indicator'].includes(kind))throw Error('Use a administração do ambiente compartilhado.');
     const permission=({ 'revise-component':'config',config:'config','meta-grid':'config',component:'config',launch:'launch',compliance:'compliance',account:'admin','add-unit':'admin','add-indicator':'admin','dictionary-metadata':'admin'})[kind];
     if(!permission||!allowed(profile,permission))throw Error('Perfil sem permissão para esta ação.');
     if(profile.role==='qualidade'&&permission==='config'){
@@ -798,17 +844,17 @@ document.addEventListener('submit',async e=>{
         }
         if(!profile||!$('detail').open)return;
       }else{
-        commit(s=>{(s.dictionaryMetadata??={})[id]={source,formula,criteria};},'Ficha atualizada.');
+        await commit(s=>{(s.dictionaryMetadata??={})[id]={source,formula,criteria};},'Ficha atualizada.');
       }
       if(compliance)dictionaryCompliance(compliance[1]);else dictionaryDetail(id);
       $('detail').querySelector('[data-dictionary-status]').textContent='Ficha atualizada.';
       $('detail').querySelector('.dictionary-editor').open=true;
     }
     if(kind==='revise-component'){
-      commit(s=>reviseComponent(s,unit,id,data),'Componente atualizado.');
+      await commit(s=>reviseComponent(s,unit,id,data),'Componente atualizado.');
       componentEdit='';render();
     }
-    if(kind==='meta-grid')commit(s=>{
+    if(kind==='meta-grid')await commit(s=>{
       for(const item of refs()){
         if(!Object.hasOwn(data,'goal-'+item.id))continue;
         const enabled=data['enabled-'+item.id]==='on';
@@ -816,9 +862,9 @@ document.addEventListener('submit',async e=>{
         configure(s,unit,item.id,{from:month,to:month,goal:data['goal-'+item.id],enabled,reason:data.reason});
       }
     },'Metas atualizadas somente em '+period(month)+'.');
-    if(kind==='add-unit')commit(s=>addUnit(s,data.code,data.name),'Unidade cadastrada.');
-    if(kind==='add-indicator')commit(s=>addIndicator(s,data),'Indicador cadastrado. Configure a aplicabilidade nas unidades.');
-    if(kind==='account')commit(s=>{
+    if(kind==='add-unit')await commit(s=>addUnit(s,data.code,data.name),'Unidade cadastrada.');
+    if(kind==='add-indicator')await commit(s=>addIndicator(s,data),'Indicador cadastrado. Configure a aplicabilidade nas unidades.');
+    if(kind==='account')await commit(s=>{
       const name=data.name.trim(),existing=accounts(s).find(p=>p.id===data.id);
       if(data.id==='admin'||!name||!Object.hasOwn(roles,data.role)||accounts(s).some(p=>p.id!==data.id&&p.name.toLowerCase()===name.toLowerCase()))throw Error('Confira o usuário e o perfil.');
       const scope=data.role==='gestores'?data.unit:'';
@@ -826,16 +872,16 @@ document.addEventListener('submit',async e=>{
       const account={id:existing?.id??globalThis.crypto.randomUUID(),name,role:data.role,unit:scope};
       s.accounts=[...(s.accounts??[]).filter(a=>a.id!==account.id),account];
     },'Permissões registradas.');
-    if(kind==='config')commit(s=>configure(s,unit,id,{...data,enabled:data.enabled==='on'}),'Configuração atualizada no período selecionado.');
-    if(kind==='component')commit(s=>addComponent(s,unit,data),'Componente cadastrado para '+unit+'.');
-    if(kind==='launch')commit(s=>{
+    if(kind==='config')await commit(s=>configure(s,unit,id,{...data,enabled:data.enabled==='on'}),'Configuração atualizada no período selecionado.');
+    if(kind==='component')await commit(s=>addComponent(s,unit,data),'Componente cadastrado para '+unit+'.');
+    if(kind==='launch')await commit(s=>{
       const active=activeIndicators(s,unit,month);
       const items=active.some(x=>x.id==='producao')?[...active,...activeComponents(s,unit,month)]:active;
       for(const {id} of items)setEntry(s,unit,month,id,{value:data['value-'+id],reason:data.reason??'',na:data['na-'+id]==='on'});
       if(e.submitter?.value==='send')sendCompetence(s,unit,month);
-    },e.submitter?.value==='send'?'Lançamentos enviados neste navegador.':'Lançamentos salvos neste navegador.');
-    if(kind==='compliance')commit(s=>saveCompliance(s,unit,month,id,data.status,data.reason??''),'Conformidade registrada.');
-  }catch(err){if(kind==='dictionary-metadata'&&form.querySelector('[data-dictionary-status]'))form.querySelector('[data-dictionary-status]').textContent=err.message;else if(kind==='login')$('login-status').textContent=err.message;else message(err.message,true);}
+    },e.submitter?.value==='send'?'Lançamentos enviados neste navegador.':'Lançamentos salvos neste navegador.',data.reason??'');
+    if(kind==='compliance')await commit(s=>saveCompliance(s,unit,month,id,data.status,data.reason??''),'Conformidade registrada.',data.reason??'');
+  }catch(err){if(kind==='dictionary-metadata'&&form.querySelector('[data-dictionary-status]'))form.querySelector('[data-dictionary-status]').textContent=err.message;else if(kind==='operations-login')$('operations-login-status').textContent=err.message;else if(kind==='login')$('login-status').textContent=err.message;else message(err.message,true);}
 });
 let matrixTooltip;
 function showMatrixTooltip(event){
@@ -869,13 +915,13 @@ document.addEventListener('pointerout',e=>{
 document.addEventListener('focusout',e=>{if(e.target.closest('[data-matrix-tooltip]'))hideMatrixTooltip();});
 document.addEventListener('scroll',hideMatrixTooltip,true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hideMatrixTooltip();});
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
   const b=e.target.closest('[data-action]');
   if(!b)return;
   const {action:op,id}=b.dataset;
   try{
     if(!profile)return;
-    if(op==='logout'){sessionStorage.removeItem('inova2027-session');profile=null;projection=false;document.body.classList.remove('projection');render();return;}
+    if(op==='logout'){if(operationalSession){state=operationalSession.localState;operationalSession=null;}sessionStorage.removeItem('inova2027-session');profile=null;projection=false;document.body.classList.remove('projection');render();return;}
     if(op==='project'){projection=!projection;render();return;}
     if(op==='toggle-production'){
       const id=b.getAttribute('aria-controls');
@@ -899,6 +945,7 @@ document.addEventListener('click',e=>{
     if(op==='edit-component'&&allowed(profile,'config')){componentEdit=id;render();}
     if(op==='cancel-component'){componentEdit='';render();}
     if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!presentationViews.includes(view))projection=false;message('');render();if(view==='dictionary')void refreshDictionary();}}
+    if(op==='refresh-operations'&&operationalSession&&!operationalWrite&&confirm('Atualizar dados? Alterações ainda não salvas serão descartadas.')){await reloadOperations(operationalSession);render();}
     if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
     if(op==='matrix-detail'&&view==='matrix')matrixDetail(id);
     if(op==='dictionary-detail')dictionaryDetail(id);
