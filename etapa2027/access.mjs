@@ -1,8 +1,8 @@
-import {getUnits} from './domain.mjs?v=2027-r5c';
+import {getUnits} from './domain.mjs?v=2027-envio1';
 
 export const roles={
-  admin:{label:'Admin',actions:['launch','config','review','compliance','admin','close']},
-  qualidade:{label:'Qualidade',actions:['launch','config','compliance','conference']},
+  admin:{label:'Admin',actions:['launch','config','compliance','admin']},
+  qualidade:{label:'Qualidade',actions:['launch','config','compliance']},
   gestores:{label:'Gestores',actions:[]}
 };
 const starterAccounts=[
