@@ -1,4 +1,4 @@
-import {axes,indicators,months,units,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5c';
+import {axes,indicators,months,units,conformity,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5c';
 export const emptyState=()=>({components:{},targets:{},applicability:{},entries:{},compliance:{},audit:[],customUnits:[],customIndicators:[],accounts:[]});
 export const key=(...parts)=>parts.join('|');
 export function number(input){
@@ -27,16 +27,6 @@ export const target=(s,u,m,id)=>s.targets[key(u,m,id)]??null;
 export const activeIndicators=(s,u,m)=>getIndicators(s,u).filter(x=>s.applicability[key(u,m,x.id)]===true);
 export const activeComponents=(s,u,m)=>(s.components[u]??[]).filter(c=>c.from<=m&&m<=c.to&&s.applicability[key(u,m,c.id)]!==false).map(c=>({...c,...(s.componentVersions?.[key(u,m,c.id)]??{})}));
 const findItem=(s,u,id)=>getIndicators(s,u).find(x=>x.id===id)??s.components[u]?.find(x=>x.id===id);
-function invalidate(s,u,m,id){
-  for(const affected of id.startsWith('prod-')?[id,'producao']:[id]){
-    const previous=s.entries[key(u,m,affected)];
-    if(previous?.state==='Aprovado'){
-      const next={...previous,state:'Pendente',reason:'Revisão necessária após a alteração.'};
-      s.entries[key(u,m,affected)]=next;
-      audit(s,u,m,affected,'Reabertura para conferência',previous,next);
-    }
-  }
-}
 export function addComponent(s,u,{name,measure,from,to}){
   scope(s,u,from);scope(s,u,to);
   name=String(name??'').trim();measure=String(measure??'').trim();
@@ -46,7 +36,6 @@ export function addComponent(s,u,{name,measure,from,to}){
   if(list.some(c=>c.name.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR')))throw Error('Já existe um componente com esse nome nesta unidade.');
   const item={id:'prod-'+globalThis.crypto.randomUUID(),name,measure,from,to};
   s.components[u]=[...list,item];
-  for(const m of months.filter(m=>from<=m&&m<=to))invalidate(s,u,m,item.id);
   audit(s,u,from,item.id,'Cadastro de componente',null,item);
 }
 export function configure(s,u,id,{from,to,goal,enabled,reason}){
@@ -63,24 +52,23 @@ export function configure(s,u,id,{from,to,goal,enabled,reason}){
     const after={goal:value,enabled};
     if(before.goal===after.goal&&before.enabled===after.enabled)continue;
     s.targets[k]=value;s.applicability[k]=enabled;
-    invalidate(s,u,m,id);
     audit(s,u,m,id,'Configuração mensal',before,after,reason.trim());
   }
 }
-export function setEntry(s,u,m,id,{value,evidence='',na=false}){
+export function setEntry(s,u,m,id,{value,na=false,reason=''}){
   scope(s,u,m);
-  ensureOpen(s,u,m);
   const active=id.startsWith('prod-')?activeComponents(s,u,m):activeIndicators(s,u,m);
   if(!active.some(x=>x.id===id))throw Error('Indicador fora da configuração da competência.');
   const n=na?'NA':id==='producao'?null:number(value);
   if(id==='orcamento'&&typeof n==='number'&&n!==0&&n!==1)throw Error('Informe se o resultado ficou dentro do orçamento.');
   if(id.startsWith('prod-')&&typeof n==='number'&&n<0)throw Error('A produção realizada deve ser não negativa.');
   const before=entry(s,u,m,id);
-  if(before.value===n&&before.evidence===evidence.trim())return;
-  const after={value:n,evidence:evidence.trim(),state:'Pendente',reason:''};
+  if(before.value===n)return;
+  const note=reason.trim();
+  if((before.value!==null||wasSent(s,u,m))&&!note)throw Error('Informe o motivo da alteração de '+findItem(s,u,id).name+'.');
+  const after={...before,value:n,reason:note};
   s.entries[key(u,m,id)]=after;
-  invalidate(s,u,m,id);
-  audit(s,u,m,id,'Lançamento ou correção',before,after);
+  audit(s,u,m,id,before.value===null?'Lançamento':'Correção de resultado',before,after,note);
 }
 export function production(s,u,m){
   const components=activeComponents(s,u,m).map(({id,name,measure})=>{
@@ -110,25 +98,16 @@ export function evaluation(s,u,m,id){
   }
   return {result,goal,points};
 }
-export function review(s,u,m,id,state,reason=''){
+export function saveCompliance(s,u,m,id,status,reason=''){
   scope(s,u,m);
-  ensureOpen(s,u,m);
-  if(!activeIndicators(s,u,m).some(x=>x.id===id))throw Error('Indicador fora da configuração da competência.');
-  const before=entry(s,u,m,id);
-  if(state==='Aprovado'&&(!before.evidence||evaluation(s,u,m,id).points===null))throw Error('A aprovação exige resultado calculável e referência da evidência.');
-  if(state==='Devolvido'&&!reason.trim())throw Error('Informe o motivo da devolução.');
-  if(!['Aprovado','Devolvido'].includes(state))throw Error('Estado de conferência inválido.');
-  const after={...before,state,reason:reason.trim()};
-  s.entries[key(u,m,id)]=after;
-  audit(s,u,m,id,'Conferência',before,after,reason.trim());
-}
-export function saveCompliance(s,u,m,id,status,evidence){
-  scope(s,u,m);
-  ensureOpen(s,u,m);
   if(!complianceOptions(id).includes(status))throw Error('Situação inválida.');
-  const k=key(u,m,id),before=s.compliance[k]??null,after={status,evidence};
+  const k=key(u,m,id),before=s.compliance[k]??null;
+  if((before?.status??'Pendente')===status)return;
+  const note=reason.trim();
+  if((wasSent(s,u,m)||(before&&before.status!=='Pendente'))&&!note)throw Error('Informe o motivo da alteração da conformidade.');
+  const after={...before,status};
   s.compliance[k]=after;
-  audit(s,u,m,id,'Conformidade',before,after);
+  audit(s,u,m,id,'Conformidade',before,after,note);
 }
 export const scoreBands=[
   {min:91,id:'excellent',label:'Excelente'},
@@ -152,7 +131,7 @@ export function totals(s,u,m,conformity){
   const checks=conformity.map(id=>s.compliance[key(u,m,id)]??{status:'Pendente',evidence:''});
   const base=scored.length?scores.reduce((a,b)=>a+b,0):null;
   const discount=5*checks.filter(c=>['Não cumpriu',reopenedForAdjustment].includes(c.status)).length;
-  const ready=active.length>0&&!pending&&axes.every(([,max],axis)=>active.filter(i=>i.axis===axis).reduce((sum,i)=>sum+i.weight,0)===max)&&active.every(i=>entry(s,u,m,i.id).state==='Aprovado')&&checks.every(c=>['Cumpriu','Não cumpriu',reopenedForAdjustment,...complianceExceptions].includes(c.status)&&c.evidence);
+  const ready=active.length>0&&!pending&&axes.every(([,max],axis)=>active.filter(i=>i.axis===axis).reduce((sum,i)=>sum+i.weight,0)===max)&&checks.every(c=>['Cumpriu','Não cumpriu',reopenedForAdjustment,...complianceExceptions].includes(c.status));
   return {scores,base,discount,final:base===null?null:Math.max(0,base-discount),pending,ready,scored:scored.length};
 }
 export function addUnit(s,code,name){
@@ -169,18 +148,17 @@ export function addIndicator(s,{name,measure,axis,weight,direction}){
   (s.customIndicators??=[]).push({id,name,measure,axis:group,weight:points,direction});
 }
 
-export const competenceState=(s,u,m)=>s.closures?.[key(u,m)]??'Aberta';
+export const wasSent=(s,u,m)=>['Enviada','Em conferência','Fechada'].includes(s.closures?.[key(u,m)]);
+export const competenceState=(s,u,m)=>wasSent(s,u,m)&&totals(s,u,m,conformity).ready?'Fechada':'Aberta';
 function ensureOpen(s,u,m){
-  if(competenceState(s,u,m)==='Fechada')throw Error('Competência fechada. Solicite a reabertura ao Admin.');
+  if(competenceState(s,u,m)==='Fechada')throw Error('Competência fechada para configuração de metas.');
 }
-export function changeCompetence(s,u,m,next,reason,conformity){
+export function sendCompetence(s,u,m){
   scope(s,u,m);
-  const before=competenceState(s,u,m);
-  if(!['Aberta','Em conferência','Fechada'].includes(next)||before===next)throw Error('Transição inválida.');
-  if(before==='Fechada'&&(next!=='Aberta'||!String(reason??'').trim()))throw Error('Informe a justificativa da reabertura.');
-  if(next==='Fechada'&&!totals(s,u,m,conformity).ready)throw Error('Conclua a conferência e a conformidade antes de fechar.');
-  (s.closures??={})[key(u,m)]=next;
-  audit(s,u,m,'Competência','Mudança de estado',before,next,String(reason??'').trim());
+  if(!activeIndicators(s,u,m).length)throw Error('Configure os indicadores antes de enviar.');
+  if(wasSent(s,u,m))return;
+  (s.closures??={})[key(u,m)]='Enviada';
+  audit(s,u,m,'Competência','Envio dos lançamentos','Rascunho',competenceState(s,u,m));
 }
 export function reviseComponent(s,u,id,{from,name,measure,to,reason}){
   scope(s,u,from);scope(s,u,to);
@@ -193,7 +171,6 @@ export function reviseComponent(s,u,id,{from,name,measure,to,reason}){
     const k=key(u,m,id),before=s.componentVersions?.[k]??{name:item.name,measure:item.measure};
     const after={name,measure};
     (s.componentVersions??={})[k]=after;
-    invalidate(s,u,m,id);
     audit(s,u,m,id,'Revisão de componente',{...before,to:item.to},{...after,to},note);
   }
   item.to=to;
