@@ -1,4 +1,4 @@
-import {axes,indicators,months,units,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=2027';
+import {axes,indicators,months,units,complianceExceptions,complianceOptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5';
 export const emptyState=()=>({components:{},targets:{},applicability:{},entries:{},compliance:{},audit:[],customUnits:[],customIndicators:[],accounts:[]});
 export const key=(...parts)=>parts.join('|');
 export function number(input){
@@ -100,9 +100,9 @@ export function evaluation(s,u,m,id){
   if(typeof result==='number'&&goal!==null){
     if(id==='operacional'){
       if(result>=0)points=20;
-      else if(result>=-1)points=15;
+      else if(result>=-1)points=10;
       else if(result>=-2)points=5;
-      else if(result< -3)points=0;
+      else points=0;
     }else{
       const met=item.direction==='eq'?result===goal:item.direction==='ge'?result>=goal:result<=goal;
       points=met?item.weight:0;
@@ -131,10 +131,10 @@ export function saveCompliance(s,u,m,id,status,evidence){
   audit(s,u,m,id,'Conformidade',before,after);
 }
 export const scoreBands=[
-  {min:90,id:'excellent',label:'Excelente'},
-  {min:80,id:'good',label:'Bom'},
-  {min:70,id:'satisfactory',label:'Satisfatório'},
-  {min:60,id:'unsatisfactory',label:'Insatisfatório'},
+  {min:91,id:'excellent',label:'Excelente'},
+  {min:81,id:'good',label:'Bom'},
+  {min:71,id:'satisfactory',label:'Satisfatório'},
+  {min:61,id:'unsatisfactory',label:'Insatisfatório'},
   {min:0,id:'critical',label:'Crítico'}
 ];
 export function scoreBand(value){
