@@ -1,8 +1,8 @@
 import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry} from './dictionary-storage.mjs?v=1';
-import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-r5';
-import {demo,refreshDemoProduction} from './demo.mjs?v=2027-r5';
-import {accounts,roles,allowed,unitScope} from './access.mjs?v=6';
+import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5b';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-r5b';
+import {demo,refreshDemoProduction} from './demo.mjs?v=2027-r5b';
+import {accounts,roles,allowed,unitScope} from './access.mjs?v=7';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -319,7 +319,7 @@ function ranking(){
   const annual=months.map(monthlyStandings);
   const rows=getUnits(state).map(([id,name])=>{
     const complete=annual.map(rs=>rs.find(r=>r.id===id)).filter(r=>r?.ready);
-    const mean=complete.length?Math.round(complete.reduce((sum,r)=>sum+r.final,0)/complete.length*100)/100:null;
+    const mean=complete.length?complete.reduce((sum,r)=>sum+r.final,0)/complete.length:null;
     return {id,name,mean,count:complete.length};
   }).sort((a,b)=>(b.mean??-1)-(a.mean??-1)||a.id.localeCompare(b.id));
   let position=0,last=null;
@@ -591,10 +591,10 @@ const dictionarySources={
   'materiais-criticos':'SISCORE','metas-contratualizadas':'Effettivo','metas-qualidade':'Effettivo'
 };
 const dictionaryFormulas={
-  faturamento:'Produção realizada ÷ produção faturada × 100.',
-  producao:'Componentes que atingiram a meta ÷ total de componentes aplicáveis × 100.',
-  'medicamentos-criticos':'Medicamentos padronizados com cobertura crítica ÷ total de medicamentos padronizados ativos × 100.',
-  'materiais-criticos':'Itens padronizados com cobertura crítica ÷ total de itens padronizados ativos × 100.'
+  faturamento:'(Produção realizada ÷ produção faturada) × 100.',
+  producao:'(Componentes que atingiram a meta ÷ total de componentes aplicáveis) × 100.',
+  'medicamentos-criticos':'(Medicamentos padronizados em nível crítico de cobertura ÷ total de medicamentos padronizados ativos) × 100.',
+  'materiais-criticos':'(Itens de material hospitalar padronizados em nível crítico de cobertura ÷ total de itens de material hospitalar padronizados ativos) × 100.'
 };
 function dictionaryGoal(item,value){
   if(value==null)return '—';
