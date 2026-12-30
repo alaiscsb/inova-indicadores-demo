@@ -1,5 +1,5 @@
-import {emptyState,key,getIndicators} from './domain.mjs?v=2027';
-import {months,units,conformity} from './catalog.mjs?v=2027';
+import {emptyState,key,getIndicators} from './domain.mjs?v=2027-r5';
+import {months,units,conformity} from './catalog.mjs?v=2027-r5';
 
 // Metas mensais de referência: avaliação de outubro de 2026 por unidade.
 const previousComponentIds={
