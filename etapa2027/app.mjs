@@ -531,7 +531,7 @@ function matrixDialog(title,content){
   const dialog=$('detail');
   dialog.innerHTML='<button type="button" class="right" data-action="close">Fechar</button><h2 id="matrix-dialog-title">'+esc(title)+'</h2><p>'+esc(unit)+' · 2027</p>'+content;
   dialog.setAttribute('aria-labelledby','matrix-dialog-title');
-  dialog.showModal();
+  if(!dialog.open)dialog.showModal();
 }
 function matrixDetail(id){
   const indicator=getIndicators(state,unit).find(item=>item.id===id);
@@ -595,6 +595,27 @@ function dictionaryCriteria(item){
   if(item.id==='producao')return ''+fmt(item.weight)+' pontos se todos os componentes aplicáveis atingirem suas metas. Se algum ficar abaixo da meta, o indicador recebe 0 ponto. Se faltar informação para avaliar um componente, a pontuação fica pendente.';
   return 'Atingiu a meta: '+fmt(item.weight)+' pts. Ficou fora da meta: 0 pt.';
 }
+function dictionaryMetadata(id){
+  return state.dictionaryMetadata?.[id]??{};
+}
+function dictionarySource(id){
+  return (dictionaryMetadata(id).source??dictionarySources[id])||'Não informada';
+}
+function dictionaryFields(id,defaultCriteria){
+  const saved=dictionaryMetadata(id);
+  const formula=saved.formula??dictionaryFormulas[id]??'';
+  const criteria=saved.criteria||defaultCriteria;
+  const field=(name,label,value,limit)=>'<label>'+label+'<textarea name="'+name+'" rows="2" maxlength="'+limit+'">'+esc(value)+'</textarea></label>';
+  const editor=allowed(profile,'admin')?'<details class="dictionary-editor"><summary>Editar ficha</summary>'+
+    '<form data-form="dictionary-metadata" data-id="'+esc(id)+'">'+
+    '<p class="muted">O texto da ficha vale para todas as unidades.</p>'+
+    field('source','Fonte',saved.source??dictionarySources[id]??'',150)+
+    field('formula','Fórmula',formula,600)+field('criteria','Critério de pontuação',saved.criteria??'',800)+
+    '<p class="muted">Se o critério ficar vazio, a ficha exibe a regra de pontuação do sistema.</p>'+
+    '<button class="primary">Salvar ficha</button><p role="status" data-dictionary-status></p></form></details>':'';
+  return (formula?'<h3>Fórmula</h3><p>'+esc(formula)+'</p>':'')+
+    '<h3>Critério de pontuação</h3><p>'+esc(criteria)+'</p>'+editor;
+}
 function dictionaryView(){
   const unitItems=new Map(getIndicators(state,unit).map(i=>[i.id,i]));
   const active=new Set(activeIndicators(state,unit,month).map(i=>i.id));
@@ -612,12 +633,12 @@ function dictionaryView(){
     return row([
       '<button class="link" type="button" data-action="dictionary-detail" data-id="'+esc(i.id)+'">'+esc(i.name)+'</button>',
       esc(!item?'Não se aplica':enabled?dictionaryGoal(item,target(state,unit,month,i.id)):'Fora da configuração'),
-      item?fmt(item.weight)+' pts':'—',esc(dictionarySources[i.id]??'Não informada')
+      item?fmt(item.weight)+' pts':'—',esc(dictionarySource(i.id))
     ])+(i.id==='producao'?productionRows:'');
   }).join(''))).join('');
   const checks=conformity.map((id,index)=>row([
     '<button class="link" type="button" data-action="dictionary-compliance" data-id="'+index+'">'+esc(id)+'</button>',
-    'Cumprir o prazo','−5 pts se descumprido','Não informada'
+    'Cumprir o prazo','−5 pts se descumprido',esc(dictionarySource('compliance:'+index))
   ])).join('');
   return '<section class="card indicator-dictionary"><p class="muted">Clique no indicador para consultar a ficha e as metas por mês.</p>'+
     table(['Indicador','Meta do mês','Peso','Fonte'],
@@ -627,10 +648,9 @@ function dictionaryDetail(id){
   const reference=getIndicators(state).find(i=>i.id===id);
   if(!reference)return;
   const item=getIndicators(state,unit).find(i=>i.id===id);
-  const formula=dictionaryFormulas[id]??'Fórmula não informada.';
   const note=reference.notes&&!['faturamento','materiais-criticos'].includes(id)?'<p>'+esc(reference.notes)+'</p>':'';
-  const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte</strong> '+esc(dictionarySources[id]??'Não informada')+'</p>';
-  if(!item){matrixDialog(reference.name,context+'<p>Não se aplica à unidade selecionada.</p>'+note);return;}
+  const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte</strong> '+esc(dictionarySource(id))+'</p>';
+  if(!item){matrixDialog(reference.name,context+'<p>Não se aplica à unidade selecionada.</p>'+dictionaryFields(id,dictionaryCriteria(reference))+note);return;}
   const monthly=months.map(m=>{
     const enabled=activeIndicators(state,unit,m).some(i=>i.id===id);
     return row([esc(period(m)),enabled?esc(dictionaryGoal(item,target(state,unit,m,id))):'Fora da configuração']);
@@ -640,15 +660,16 @@ function dictionaryDetail(id){
     (components.length?table(['Componente','Medida','Meta'],components.map(c=>row([
       esc(c.name),esc(c.measure),esc(fmt(target(state,unit,month,c.id),c.measure))
     ])).join('')):'<p>Sem componentes configurados na competência.</p>'):'';
-  matrixDialog(item.name,context+'<p><strong>Peso na unidade</strong> '+fmt(item.weight)+' pts</p><h3>Fórmula</h3><p>'+esc(formula)+'</p><h3>Critério de pontuação</h3><p>'+esc(dictionaryCriteria(item))+
-    '</p>'+note+productionDetails+'<h3>Metas por competência</h3>'+table(['Competência','Meta configurada'],monthly));
+  matrixDialog(item.name,context+'<p><strong>Peso na unidade</strong> '+fmt(item.weight)+' pts</p>'+dictionaryFields(id,dictionaryCriteria(item))+note+productionDetails+'<h3>Metas por competência</h3>'+table(['Competência','Meta configurada'],monthly));
 }
 function dictionaryCompliance(index){
   const id=conformity[index];
   if(!id)return;
-  matrixDialog(id,'<p><strong>Meta</strong> Cumprir o prazo.</p><p><strong>Critério de pontuação</strong> Desconto de 5 pontos por item descumprido.</p>'+
-    '<p>Indisponibilidade de sistema e diretriz corporativa são exceções sem desconto.</p>'+
-    (Number(index)<2?'<p>A reabertura para ajuste conta como descumprimento.</p>':''));
+  const key='compliance:'+index;
+  const criteria='Desconto de 5 pontos por item descumprido. Indisponibilidade de sistema e diretriz corporativa são exceções sem desconto.'+
+    (Number(index)<2?' A reabertura para ajuste conta como descumprimento.':'');
+  matrixDialog(id,'<p><strong>Meta</strong> Cumprir o prazo.</p><p><strong>Fonte</strong> '+esc(dictionarySource(key))+'</p>'+
+    dictionaryFields(key,criteria));
 }
 function viewAllowed(id){
   return [...presentationViews,'dashboard','dictionary'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
@@ -726,11 +747,21 @@ document.addEventListener('submit',e=>{
       sessionStorage.setItem('inova2027-session',profile.id);render();return;
     }
     if(!profile)throw Error('Entre para continuar.');
-    const permission=({ 'revise-component':'config',config:'config','meta-grid':'config',component:'config',launch:'launch',compliance:'compliance',account:'admin','add-unit':'admin','add-indicator':'admin'})[kind];
+    const permission=({ 'revise-component':'config',config:'config','meta-grid':'config',component:'config',launch:'launch',compliance:'compliance',account:'admin','add-unit':'admin','add-indicator':'admin','dictionary-metadata':'admin'})[kind];
     if(!permission||!allowed(profile,permission))throw Error('Perfil sem permissão para esta ação.');
     if(profile.role==='qualidade'&&permission==='config'){
       const from=data.from??month,to=data.to??month;
       if(months.some(m=>m>=from&&m<=to&&competenceState(state,unit,m)!=='Aberta'))throw Error('Qualidade altera metas somente em competências abertas.');
+    }
+    if(kind==='dictionary-metadata'){
+      const compliance=id?.match(/^compliance:([0-2])$/);
+      if(!compliance&&!getIndicators(state).some(i=>i.id===id))throw Error('Ficha não encontrada.');
+      const source=data.source.trim(),formula=data.formula.trim(),criteria=data.criteria.trim();
+      if(source.length>150||formula.length>600||criteria.length>800)throw Error('Revise o tamanho dos textos.');
+      commit(s=>{(s.dictionaryMetadata??={})[id]={source,formula,criteria};},'Ficha atualizada.');
+      if(compliance)dictionaryCompliance(compliance[1]);else dictionaryDetail(id);
+      $('detail').querySelector('[data-dictionary-status]').textContent='Ficha atualizada.';
+      $('detail').querySelector('.dictionary-editor').open=true;
     }
     if(kind==='revise-component'){
       commit(s=>reviseComponent(s,unit,id,data),'Componente atualizado.');
@@ -762,7 +793,7 @@ document.addEventListener('submit',e=>{
       for(const {id} of items)setEntry(s,unit,month,id,{value:data['value-'+id],evidence:data['evidence-'+id],na:data['na-'+id]==='on'});
     },'Lançamentos salvos neste navegador.');
     if(kind==='compliance')commit(s=>saveCompliance(s,unit,month,id,data.status,data.evidence.trim()),'Conformidade registrada.');
-  }catch(err){if(kind==='login')$('login-status').textContent=err.message;else message(err.message,true);}
+  }catch(err){if(kind==='dictionary-metadata'&&form.querySelector('[data-dictionary-status]'))form.querySelector('[data-dictionary-status]').textContent=err.message;else if(kind==='login')$('login-status').textContent=err.message;else message(err.message,true);}
 });
 let matrixTooltip;
 function showMatrixTooltip(event){

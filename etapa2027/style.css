@@ -323,3 +323,6 @@ body.is-detailed-history .layout main{padding-block:8px}
 .indicator-dictionary .dictionary-component :is(th,td){background:#f2f6fc}
 .indicator-dictionary .dictionary-component th{padding-left:18px;color:var(--inova-navy);font-size:inherit;text-transform:none;letter-spacing:normal}
 .indicator-dictionary .dictionary-component td:nth-child(2){font-weight:650}
+
+.dictionary-editor textarea{display:block;width:100%;margin-top:3px;padding:6px;border:1px solid var(--inova-line);border-radius:5px;font:inherit;color:inherit;resize:vertical}
+.dictionary-editor form{margin-top:8px}
