@@ -556,7 +556,7 @@ function matrixDetail(id){
     return row([esc(period(m)),configured?esc(fmt(configured.goal,configured.measure)):'—']);
   }).join('');
   const weight=indicator?fmt(item.weight)+' pontos':'Sem peso individual';
-  const rules=indicator?presentationIndicatorRules(item):'';
+  const rules=indicator?presentationIndicatorRules(item):'<p><strong>Fonte:</strong> '+esc(dictionarySource(id))+'</p>';
   matrixDialog(item.name,'<p><strong>Peso:</strong> '+weight+'</p>'+rules+table(['Competência','Meta'],values));
 }
 function productionSetup(){
@@ -646,7 +646,7 @@ function dictionaryFields(id,defaultCriteria,{editable=true}={}){
 }
 function presentationIndicatorRules(item){
   const goal=target(state,unit,month,item.id);
-  return '<p><strong>Fonte</strong> '+esc(dictionarySource(item.id))+'</p>'+
+  return '<p><strong>Fonte:</strong> '+esc(dictionarySource(item.id))+'</p>'+
     dictionaryFields(item.id,dictionaryCriteria(item,goal),{editable:false});
 }
 function dictionaryView(){
@@ -682,7 +682,7 @@ function dictionaryDetail(id){
   if(!reference)return;
   const item=getIndicators(state,unit).find(i=>i.id===id);
   const note=reference.notes&&!['faturamento','materiais-criticos'].includes(id)?'<p>'+esc(reference.notes)+'</p>':'';
-  const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte</strong> '+esc(dictionarySource(id))+'</p>';
+  const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte:</strong> '+esc(dictionarySource(id))+'</p>';
   if(!item){matrixDialog(reference.name,context+'<p>Não se aplica à unidade selecionada.</p>'+dictionaryFields(id,dictionaryCriteria(reference))+note);return;}
   const monthly=months.map(m=>{
     const enabled=activeIndicators(state,unit,m).some(i=>i.id===id);
@@ -701,7 +701,7 @@ function dictionaryCompliance(index){
   const key='compliance:'+index;
   const criteria='Desconto de 5 pontos por item descumprido. Indisponibilidade de sistema e diretriz corporativa são exceções sem desconto.'+
     (Number(index)<2?' A reabertura para ajuste conta como descumprimento.':'');
-  matrixDialog(id,'<p><strong>Meta</strong> Cumprir o prazo.</p><p><strong>Fonte</strong> '+esc(dictionarySource(key))+'</p>'+
+  matrixDialog(id,'<p><strong>Meta</strong> Cumprir o prazo.</p><p><strong>Fonte:</strong> '+esc(dictionarySource(key))+'</p>'+
     dictionaryFields(key,criteria));
 }
 function viewAllowed(id){
