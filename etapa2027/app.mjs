@@ -1,8 +1,8 @@
 import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry} from './dictionary-storage.mjs?v=1';
-import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027';
-import {demo,refreshDemoProduction} from './demo.mjs?v=2027';
-import {accounts,roles,allowed,unitScope} from './access.mjs?v=5';
+import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-r5';
+import {demo,refreshDemoProduction} from './demo.mjs?v=2027-r5';
+import {accounts,roles,allowed,unitScope} from './access.mjs?v=6';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -308,7 +308,7 @@ function scoreMark(value,suffix='',formatValue=fmt,complete=true){
 }
 function scoreLegend(){
   const levels=scoreBands.map(({id,label,min},index)=>{
-    const range=index===0?'90 a 100':min===0?'Abaixo de 60':min+' a <'+scoreBands[index-1].min;
+    const range=index===0?'91 a 100':min===0?'Abaixo de 61':min+' a <'+scoreBands[index-1].min;
     return '<li class="score-band-'+id+'"><strong>'+label+'</strong> <span>'+esc(range)+'</span></li>';
   }).join('');
   return '<aside class="score-legend" aria-label="Legenda da nota final"><strong>Faixas da nota final</strong><ul>'+levels+'</ul></aside>';
@@ -408,9 +408,7 @@ function historyView(){
       const expand=expandable&&i.id==='producao';
       const indicatorLabel=['medicamentos-criticos','materiais-criticos'].includes(i.id)
         ?esc(i.name).replace(' - ',' -<br>')
-        :['metas-contratualizadas','metas-qualidade'].includes(i.id)
-          ?esc(i.name).replace(/ (não pontuadas|pontuadas)$/,'<br>$1')
-          :esc(i.name);
+        :esc(i.name);
       const name=expand?productionToggle('production-history',i.name):
         '<button class="link" type="button" data-action="detail" data-id="'+esc(i.id)+'">'+indicatorLabel+'</button>';
       const axisCell=index===0?'<th scope="rowgroup" rowspan="'+count+'" class="matrix-axis matrix-axis-'+axis+'">'+esc(label)+'</th>':'';
@@ -595,6 +593,7 @@ const dictionarySources={
 const dictionaryFormulas={
   faturamento:'Produção realizada ÷ produção faturada × 100.',
   producao:'Componentes que atingiram a meta ÷ total de componentes aplicáveis × 100.',
+  'medicamentos-criticos':'Medicamentos padronizados com cobertura crítica ÷ total de medicamentos padronizados ativos × 100.',
   'materiais-criticos':'Itens padronizados com cobertura crítica ÷ total de itens padronizados ativos × 100.'
 };
 function dictionaryGoal(item,value){
@@ -604,7 +603,7 @@ function dictionaryGoal(item,value){
   return operator+fmt(value,item.measure);
 }
 function dictionaryCriteria(item){
-  if(item.id==='operacional')return '20 pts a partir de 0%; 15 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −3%. De −3% a menos de −2%, a regra aguarda definição.';
+  if(item.id==='operacional')return '20 pts a partir de 0%; 10 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −2%.';
   if(item.id==='producao')return ''+fmt(item.weight)+' pontos se todos os componentes aplicáveis atingirem suas metas. Se algum ficar abaixo da meta, o indicador recebe 0 ponto. Se faltar informação para avaliar um componente, a pontuação fica pendente.';
   return 'Atingiu a meta: '+fmt(item.weight)+' pts. Ficou fora da meta: 0 pt.';
 }
