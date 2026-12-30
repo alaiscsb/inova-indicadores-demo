@@ -8,7 +8,7 @@ export const units = [
 export const months=Array.from({length:12},(_,i)=>'2027-'+String(i+1).padStart(2,'0'));
 export const axes=[['Sustentabilidade Financeira',35],['Desempenho Assistencial',25],['Gestão Operacional',20],['Qualidade e Segurança do Paciente',20]];
 export const indicators=[
-  ['operacional','Resultado Operacional Recorrente',0,'%',20,'ge',0,'Sistema financeiro. A DIRGF definirá as receitas e despesas extraordinárias. Resultados abaixo de −2% recebem 0 ponto.'],
+  ['operacional','Resultado Operacional Recorrente',0,'%',20,'ge',0,'Sistema financeiro. Resultados abaixo de −2% recebem 0 ponto.'],
   ['orcamento','Precisão da projeção orçamentária',0,'situação',5,'eq',1,'Sistema financeiro. Verificar se o resultado está dentro do orçamento aprovado.'],
   ['faturamento','Produção faturada',0,'%',10,'eq',100,'Fórmula: produção realizada ÷ produção faturada × 100.'],
   ['producao','Cumprimento da produção contratualizada',1,'%',10,'eq',100,'Painel / Effettivo. Todos os componentes aplicáveis precisam cumprir a meta.'],
