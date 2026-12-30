@@ -1,8 +1,8 @@
 import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry} from './dictionary-storage.mjs?v=1';
-import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5b';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-r5b';
-import {demo,refreshDemoProduction} from './demo.mjs?v=2027-r5b';
-import {accounts,roles,allowed,unitScope} from './access.mjs?v=7';
+import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5c';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-r5c';
+import {demo,refreshDemoProduction} from './demo.mjs?v=2027-r5c';
+import {accounts,roles,allowed,unitScope} from './access.mjs?v=8';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
