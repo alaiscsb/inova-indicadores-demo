@@ -1,3 +1,5 @@
+import {getUnits} from './domain.mjs?v=2027';
+
 export const roles={
   admin:{label:'Admin',actions:['launch','config','review','compliance','admin','close']},
   qualidade:{label:'Qualidade',actions:['launch','config','compliance','conference']},
@@ -6,14 +8,20 @@ export const roles={
 const starterAccounts=[
   {id:'admin',name:'Admin',role:'admin',unit:''},
   {id:'qualidade',name:'Qualidade',role:'qualidade',unit:''},
-  {id:'diretoria',name:'Diretoria da Sede',role:'gestores',unit:''},
-  {id:'gestao',name:'Gestão da unidade',role:'gestores',unit:'CREFES'}
+  {id:'diretoria',name:'Diretoria da Sede',role:'gestores',unit:''}
 ];
 export function accounts(s){
-  const byId=new Map(starterAccounts.map(a=>[a.id,a]));
+  const unitAccounts=getUnits(s).map(([unit])=>({
+    id: unit==='CREFES'?'gestao':'gestao-'+unit,
+    name: 'Gestão '+unit,
+    role: 'gestores',
+    unit,
+    fixed: true
+  }));
+  const byId=new Map([...starterAccounts,...unitAccounts].map(a=>[a.id,a]));
   for(const a of s.accounts??[]){
     const role=['diretoria','unidade'].includes(a.role)?'gestores':a.role;
-    if(Object.hasOwn(roles,role)&&a.id!=='admin')byId.set(a.id,{...a,role});
+    if(Object.hasOwn(roles,role)&&a.id!=='admin'&&!byId.get(a.id)?.fixed)byId.set(a.id,{...a,role});
   }
   return [...byId.values()];
 }
