@@ -1,3 +1,4 @@
+import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry} from './dictionary-storage.mjs?v=1';
 import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027';
 import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027';
 import {demo,refreshDemoProduction} from './demo.mjs?v=2027';
@@ -17,11 +18,23 @@ const views=[['launch','Lançamento mensal'],['config','Configuração de metas'
 const presentationViews=['history','matrix','ranking'];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-r3';
+let sharedDictionary = {};
+let dictionaryLoadError = false;
+async function refreshDictionary(){
+  if(!sharedDictionaryEnabled)return;
+  try{
+    sharedDictionary=await loadDictionary();
+    dictionaryLoadError=false;
+  }catch{
+    dictionaryLoadError=true;
+  }
+  if(view==='dictionary'&&!$('detail').open)render();
+}
 const feedback=$('feedback');
 let state, storageWarning='';
 try {const saved=JSON.parse(localStorage.getItem(storageKey));state=saved?refreshDemoProduction(saved):demo(JSON.parse(localStorage.getItem('inova2027-etapa1')));}
 catch {state=demo();storageWarning='Não foi possível recuperar os dados locais. O exemplo foi aberto em memória.';}
-let unit='CREFES',month='2027-03',view=globalThis.location?.hash==='#ranking'?'ranking':'history',configId='giro',dashId='',profile=null,projection=false,componentEdit='',editingAccount='',dashMode='all';
+let unit='CREFES',month='2027-03',view=({'#ranking':'ranking','#dictionary':'dictionary'})[globalThis.location?.hash]??'history',configId='giro',dashId='',profile=null,projection=false,componentEdit='',editingAccount='',dashMode='all';
 try {profile=accounts(state).find(a=>a.id===sessionStorage.getItem('inova2027-session'))??null;} catch {}
 
 const chip=label=>'<span class="chip '+(['Aprovado','Cumpriu','Dentro da meta'].includes(label)?'ok':['Devolvido','Não cumpriu','Fora da meta',reopenedForAdjustment].includes(label)?'bad':'pending')+'">'+esc(label)+'</span>';
@@ -596,7 +609,7 @@ function dictionaryCriteria(item){
   return 'Atingiu a meta: '+fmt(item.weight)+' pts. Ficou fora da meta: 0 pt.';
 }
 function dictionaryMetadata(id){
-  return state.dictionaryMetadata?.[id]??{};
+  return (sharedDictionaryEnabled?sharedDictionary[id]:state.dictionaryMetadata?.[id])??{};
 }
 function dictionarySource(id){
   return (dictionaryMetadata(id).source??dictionarySources[id])||'Não informada';
@@ -606,12 +619,15 @@ function dictionaryFields(id,defaultCriteria){
   const formula=saved.formula??dictionaryFormulas[id]??'';
   const criteria=saved.criteria||defaultCriteria;
   const field=(name,label,value,limit)=>'<label>'+label+'<textarea name="'+name+'" rows="2" maxlength="'+limit+'">'+esc(value)+'</textarea></label>';
-  const editor=allowed(profile,'admin')?'<details class="dictionary-editor"><summary>Editar ficha</summary>'+
+  const admin=allowed(profile,'admin');
+  const editor=admin?'<details class="dictionary-editor"><summary>Editar ficha</summary>'+
     '<form data-form="dictionary-metadata" data-id="'+esc(id)+'">'+
     '<p class="muted">O texto da ficha vale para todas as unidades.</p>'+
     field('source','Fonte',saved.source??dictionarySources[id]??'',150)+
     field('formula','Fórmula',formula,600)+field('criteria','Critério de pontuação',saved.criteria??'',800)+
     '<p class="muted">Se o critério ficar vazio, a ficha exibe a regra de pontuação do sistema.</p>'+
+    (sharedDictionaryEnabled?'<label>E-mail do Admin<input name="email" type="email" autocomplete="username" required></label>'+
+     '<label>Senha do Admin<input name="password" type="password" autocomplete="current-password" required></label>':'')+
     '<button class="primary">Salvar ficha</button><p role="status" data-dictionary-status></p></form></details>':'';
   return (formula?'<h3>Fórmula</h3><p>'+esc(formula)+'</p>':'')+
     '<h3>Critério de pontuação</h3><p>'+esc(criteria)+'</p>'+editor;
@@ -716,7 +732,7 @@ function render(){
   $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
     (showScope?contextControls(scoped):'')+'</div>'+scoreLegend()+statusControls+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','history')+'</section>':
-    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,dictionary:dictionaryView,ranking,pending:pendingView,admin:adminView}[view]());
+    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,dictionary:()=>(dictionaryLoadError?'<p role="status">Não foi possível carregar as fichas compartilhadas. Recarregue a página para tentar novamente.</p>':'')+dictionaryView(),ranking,pending:pendingView,admin:adminView}[view]());
   syncMatrixScroll();
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
   if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
@@ -734,7 +750,7 @@ $('menu-toggle').onclick=()=>{
   $('layout').classList.toggle('sidebar-closed',closed);
   $('menu-toggle').setAttribute('aria-expanded',String(!closed));
 };
-document.addEventListener('submit',e=>{
+document.addEventListener('submit',async e=>{
   const form=e.target,kind=form.dataset.form;
   if(!kind)return;
   e.preventDefault();
@@ -758,7 +774,22 @@ document.addEventListener('submit',e=>{
       if(!compliance&&!getIndicators(state).some(i=>i.id===id))throw Error('Ficha não encontrada.');
       const source=data.source.trim(),formula=data.formula.trim(),criteria=data.criteria.trim();
       if(source.length>150||formula.length>600||criteria.length>800)throw Error('Revise o tamanho dos textos.');
-      commit(s=>{(s.dictionaryMetadata??={})[id]={source,formula,criteria};},'Ficha atualizada.');
+      if(sharedDictionaryEnabled){
+        const button=form.querySelector('button');
+        if(button.disabled)return;
+        button.disabled=true;
+        try{
+          await saveDictionaryEntry(id,{source,formula,criteria},data.email,data.password);
+          sharedDictionary={...sharedDictionary,[id]:{source,formula,criteria}};
+          render();
+        }finally{
+          button.disabled=false;
+          form.elements.password.value='';
+        }
+        if(!profile||!$('detail').open)return;
+      }else{
+        commit(s=>{(s.dictionaryMetadata??={})[id]={source,formula,criteria};},'Ficha atualizada.');
+      }
       if(compliance)dictionaryCompliance(compliance[1]);else dictionaryDetail(id);
       $('detail').querySelector('[data-dictionary-status]').textContent='Ficha atualizada.';
       $('detail').querySelector('.dictionary-editor').open=true;
@@ -861,7 +892,7 @@ document.addEventListener('click',e=>{
       const reason=id==='Aberta'?prompt('Justificativa para reabrir a competência'):'';if(reason===null)return;
       commit(s=>changeCompetence(s,unit,month,id,reason,conformity),'Estado da competência atualizado.');
     }
-    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!presentationViews.includes(view))projection=false;message('');render();}}
+    if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!presentationViews.includes(view))projection=false;message('');render();if(view==='dictionary')void refreshDictionary();}}
     if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
     if(op==='matrix-detail'&&view==='matrix')matrixDetail(id);
     if(op==='dictionary-detail')dictionaryDetail(id);
@@ -877,3 +908,8 @@ document.addEventListener('click',e=>{
 });
 render();
 if(storageWarning)message(storageWarning,true);
+
+if(sharedDictionaryEnabled){
+  void refreshDictionary();
+  window.addEventListener('focus',()=>{if(view==='dictionary')void refreshDictionary();});
+}
