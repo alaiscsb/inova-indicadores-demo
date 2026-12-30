@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {conformity,units,months} from './catalog.mjs';
 import {demo,refreshDemoProduction} from './demo.mjs';
-import {activeComponents,activeIndicators,addComponent,configure,emptyState,entry,evaluation,production,review,setEntry,target,totals,changeCompetence,competenceState,reviseComponent,saveCompliance,scoreLevel,getIndicators} from './domain.mjs';
+import {activeComponents,activeIndicators,addComponent,configure,emptyState,entry,evaluation,production,setEntry,target,totals,sendCompetence,competenceState,reviseComponent,saveCompliance,scoreLevel,getIndicators} from './domain.mjs';
 
 const change=(s,u,id,from,to,goal,enabled=true)=>configure(s,u,id,{from,to,goal,enabled,reason:'Revisão de teste'});
 test('alteração mensal isolada e zero distinto de ausência',()=>{
@@ -12,9 +12,9 @@ test('alteração mensal isolada e zero distinto de ausência',()=>{
   assert.equal(target(s,'CREFES','2027-02','giro'),.5);
   assert.equal(target(s,'CREFES','2027-11','giro'),null);
   assert.equal(target(s,'HABF',m,'giro'),.5);
-  setEntry(s,'CREFES',m,'giro',{value:'0'});
+  setEntry(s,'CREFES',m,'giro',{value:'0',reason:'Teste'});
   assert.equal(evaluation(s,'CREFES',m,'giro').points,0);
-  setEntry(s,'CREFES',m,'giro',{value:''});
+  setEntry(s,'CREFES',m,'giro',{value:'',reason:'Teste'});
   assert.equal(evaluation(s,'CREFES',m,'giro').points,null);
   setEntry(s,'CREFES',m,'giro',{value:'',na:true});
   assert.equal(evaluation(s,'CREFES',m,'giro').result,'NA');
@@ -47,14 +47,12 @@ test('cria produção por unidade e respeita vigência e metas mensais',()=>{
   change(s,u,'producao',m,m,100,false);
   assert.equal(activeIndicators(s,u,m).length,0);
 });
-test('revisão de meta de componente reabre o indicador pai aprovado',()=>{
+test('ajuste de meta recalcula produção sem exigir aprovação',()=>{
   const s=demo(),u='HABF',m='2027-03';
-  setEntry(s,u,m,'producao',{evidence:'Referência simulada'});
-  review(s,u,m,'producao','Aprovado');
-  change(s,u,'prod-ha-cirurgias',m,m,210);
-  assert.equal(entry(s,u,m,'producao').state,'Pendente');
-  assert.ok(s.audit.some(e=>e.action==='Reabertura para conferência'&&e.item==='producao'));
-  assert.equal(totals(s,u,m,conformity).ready,false);
+  const [component]=production(s,u,m).components;
+  change(s,u,component.id,m,m,component.value+1);
+  assert.equal(evaluation(s,u,m,'producao').points,0);
+  assert.equal(totals(s,u,m,conformity).ready,true);
 });
 
 test('trimestre completo tem posições possíveis e descontos variados',()=>{
@@ -66,13 +64,22 @@ test('trimestre completo tem posições possíveis e descontos variados',()=>{
     assert.ok(new Set(results.map(r=>r.final)).size>1);
   }
 });
-test('meses fechados bloqueiam mudanças e reabertura exige justificativa',()=>{
-  const s=demo(),u='CREFES',m=months[0];
-  assert.throws(()=>change(s,u,'giro',m,months[2],9),/fechada/i);
-  assert.equal(target(s,u,months[2],'giro'),.5);
-  assert.throws(()=>changeCompetence(s,u,m,'Aberta','',conformity),/justificativa/i);
-  changeCompetence(s,u,m,'Aberta','Correção',conformity);
+test('fecha ao lançar o dado atrasado e aceita correção posterior com motivo',()=>{
+  const s=demo(),u='CREFES',m=months[2];
+  setEntry(s,u,m,'faturamento',{value:'',reason:'Aguardando SIA/SIH'});
+  sendCompetence(s,u,m);
   assert.equal(competenceState(s,u,m),'Aberta');
+  assert.throws(()=>setEntry(s,u,m,'faturamento',{value:100}),/motivo/i);
+  setEntry(s,u,m,'faturamento',{value:100,reason:'SIA/SIH publicado'});
+  assert.equal(competenceState(s,u,m),'Fechada');
+  assert.throws(()=>setEntry(s,u,m,'faturamento',{value:98}),/motivo/i);
+  setEntry(s,u,m,'faturamento',{value:98,reason:'Retificação'});
+  assert.equal(competenceState(s,u,m),'Fechada');
+  assert.equal(s.audit[0].reason,'Retificação');
+  assert.equal(s.audit[0].before.value,100);
+  assert.equal(s.audit[0].after.value,98);
+  assert.ok(Number.isFinite(Date.parse(s.audit[0].at)));
+  assert.throws(()=>change(s,u,'giro',m,m,9),/fechada/i);
 });
 test('revisão de componente preserva a descrição anterior',()=>{
   const s=demo(),u='CREFES';
@@ -87,13 +94,13 @@ test('R5 aplica os pesos e as faixas do Resultado Operacional',()=>{
   assert.equal(getIndicators(s,'HEC').find(i=>i.id==='producao').weight,10);
   assert.ok(!activeIndicators(s,u,m).some(i=>['mortalidade','drg'].includes(i.id)));
   for(const [value,points] of [[0,20],[-0.01,10],[-1,10],[-1.01,5],[-2,5],[-2.01,0],[-3,0]]){
-    setEntry(s,u,m,'operacional',{value});
+    setEntry(s,u,m,'operacional',{value,reason:'Teste'});
     assert.equal(evaluation(s,u,m,'operacional').points,points);
   }
   assert.deepEqual([91,90.5,80,70,60].map(scoreLevel),['Excelente','Bom','Satisfatório','Insatisfatório','Crítico']);
 });
 
-test('R3 desconta 5 por item e aceita exceções com evidência',()=>{
+test('desconta 5 por item e aceita exceções sem exigir evidência',()=>{
   const s=demo(),m='2027-03',u='CREFES';
   saveCompliance(s,u,m,conformity[0],'Reaberto para ajuste','Referência');
   saveCompliance(s,u,m,conformity[1],'Não cumpriu','Referência');
