@@ -2,7 +2,7 @@ import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry} from './dict
 import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027';
 import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027';
 import {demo,refreshDemoProduction} from './demo.mjs?v=2027';
-import {accounts,roles,allowed,unitScope} from './access.mjs?v=4';
+import {accounts,roles,allowed,unitScope} from './access.mjs?v=5';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -346,9 +346,9 @@ function ranking(){
 }
 
 function adminView(){
-  const existing=accounts(state).find(a=>a.id===editingAccount&&a.id!=='admin');
+  const existing=accounts(state).find(a=>a.id===editingAccount&&a.id!=='admin'&&!a.fixed);
   return '<section class="card"><h3>Usuários e permissões</h3>'+
-    table(['Usuário','Perfil','Escopo','Ações'],accounts(state).map(p=>row([esc(p.name),esc(roles[p.role].label),esc(p.unit||'Todas as unidades'),p.id==='admin'?'—':action('Editar permissões','edit-account',p.id)])).join(''))+
+    table(['Usuário','Perfil','Escopo','Ações'],accounts(state).map(p=>row([esc(p.name),esc(roles[p.role].label),esc(p.unit||'Todas as unidades'),p.id==='admin'||p.fixed?'—':action('Editar permissões','edit-account',p.id)])).join(''))+
     '<h3 class="subhead">'+(existing?'Editar permissões':'Novo usuário')+'</h3><form class="form-grid" data-form="account"><input type="hidden" name="id" value="'+esc(existing?.id??'')+'">'+
     '<label>Nome'+input('name',existing?.name,'Nome do usuário','required maxlength="100"')+'</label><label>Perfil<select name="role">'+Object.entries(roles).map(([id,r])=>option(id,r.label,existing?.role??'gestores')).join('')+'</select></label>'+
     '<label>Escopo para Gestores<select name="unit">'+option('','Todas as unidades',existing?.unit??'')+getUnits(state).map(([id,name])=>option(id,name,existing?.unit)).join('')+'</select></label><button class="primary">Salvar permissões</button>'+
