@@ -6,7 +6,7 @@ export const units = [
   ['CREFES','Centro de Reabilitação Física do Espírito Santo']
 ];
 export const months=Array.from({length:12},(_,i)=>'2027-'+String(i+1).padStart(2,'0'));
-export const axes=[['Sustentabilidade Financeira · DIRGF',35],['Desempenho Assistencial · DIRASSIST',25],['Gestão Operacional · DIROP',20],['Qualidade e Segurança do Paciente · DIRASSIST',20]];
+export const axes=[['Sustentabilidade Financeira',35],['Desempenho Assistencial',25],['Gestão Operacional',20],['Qualidade e Segurança do Paciente',20]];
 export const indicators=[
   ['operacional','Resultado Operacional Recorrente',0,'%',20,'ge',0,'Sistema financeiro. A DIRGF definirá as receitas e despesas extraordinárias. Resultados abaixo de −2% recebem 0 ponto.'],
   ['orcamento','Precisão da projeção orçamentária',0,'situação',5,'eq',1,'Sistema financeiro. Verificar se o resultado está dentro do orçamento aprovado.'],
@@ -17,8 +17,8 @@ export const indicators=[
   ['giro','Giro de Estoque',2,'índice',4,'ge',0.5,'SISCORE.'],
   ['medicamentos-criticos','Percentual de itens em nível crítico (15 dias) - Medicamentos',2,'%',8,'le',20,'SISCORE. Lançar o percentual validado pela área responsável.'],
   ['materiais-criticos','Percentual de itens em nível crítico (15 dias) - Material Hospitalar',2,'%',8,'le',10,'SISCORE. Itens padronizados com cobertura crítica ÷ total de itens padronizados ativos × 100.'],
-  ['metas-contratualizadas','Cumprimento das metas contratualizadas de qualidade',3,'%',12,'eq',100,'Effettivo.'],
-  ['metas-qualidade','Cumprimento das demais metas contratualizadas',3,'%',8,'eq',100,'Effettivo.']
+  ['metas-contratualizadas','Cumprimento das metas contratualizadas',3,'%',12,'eq',100,'Effettivo.'],
+  ['metas-qualidade','Cumprimento das demais metas',3,'%',8,'eq',100,'Effettivo.']
 ].map(([id,name,axis,measure,weight,direction,defaultGoal,notes])=>({id,name,axis,measure,weight,direction,defaultGoal,notes}));
 
 export const conformity=['Balancete fechado no prazo','KPIH fechado no prazo','Respostas da ouvidoria no prazo'];
