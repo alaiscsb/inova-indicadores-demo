@@ -1,8 +1,8 @@
 import {sharedDictionaryEnabled,loadDictionary,saveDictionaryEntry} from './dictionary-storage.mjs?v=1';
 import {months,axes,conformity,complianceOptions,complianceExceptions,reopenedForAdjustment} from './catalog.mjs?v=2027-r5c';
-import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,review,saveCompliance,totals,competenceState,changeCompetence,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-r5c';
-import {demo,refreshDemoProduction} from './demo.mjs?v=2027-r5c';
-import {accounts,roles,allowed,unitScope} from './access.mjs?v=8';
+import {key,entry,target,activeIndicators,activeComponents,configure,addComponent,setEntry,production,evaluation,saveCompliance,totals,competenceState,sendCompetence,wasSent,reviseComponent,getUnits,getIndicators,addUnit,addIndicator,scoreBand,scoreBands,scoreLevel} from './domain.mjs?v=2027-envio1';
+import {demo,refreshDemoProduction} from './demo.mjs?v=2027-envio1';
+import {accounts,roles,allowed,unitScope} from './access.mjs?v=9';
 
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -14,7 +14,7 @@ const fmt=(value,unit='')=>typeof value==='number'
 const period=value=>new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value+'-01T12:00:00Z')).replaceAll('.','');
 const option=(value,label,selected)=>'<option value="'+esc(value)+'"'+(value===selected?' selected':'')+'>'+esc(label)+'</option>';
 const periodOptions=selected=>months.map(m=>option(m,period(m),selected)).join('');
-const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['review','Conferência'],['history','Apresentação de indicadores'],['matrix','Apresentação resumida'],['dashboard','Dashboard'],['dictionary','Dicionário de indicadores'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
+const views=[['launch','Lançamento mensal'],['config','Configuração de metas'],['history','Apresentação de indicadores'],['matrix','Apresentação resumida'],['dashboard','Dashboard'],['dictionary','Dicionário de indicadores'],['pending','Pendências'],['production','Configurar produção'],['ranking','Ranking'],['admin','Administração']];
 const presentationViews=['history','matrix','ranking'];
 const axisColors=['#dcebd5','#dce6f5','#fae5d8','#fff0bd'];
 const storageKey='inova2027-r3';
@@ -43,7 +43,7 @@ function table(headers,rows,grouped=false){
   return '<div class="tablewrap" tabindex="0"><table><thead><tr>'+headers.map(t=>'<th scope="col">'+esc(t)+'</th>').join('')+'</tr></thead>'+(grouped?rows:'<tbody>'+rows+'</tbody>')+'</table></div>';
 }
 const row=cells=>'<tr>'+cells.map(td).join('')+'</tr>';
-const columns=(groups,fn)=>groups.map(([label,items,axis])=>'<tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="6" scope="rowgroup">'+esc(label)+'</th></tr>'+items.map(fn).join('')).join('');
+const columns=(groups,fn)=>groups.map(([label,items,axis])=>'<tr class="axis" style="--axis:'+axisColors[axis]+'"><th colspan="5" scope="rowgroup">'+esc(label)+'</th></tr>'+items.map(fn).join('')).join('');
 const refs=()=>[...getIndicators(state,unit),...(state.components[unit]??[]).map(c=>({...c,...state.componentVersions?.[key(unit,month,c.id)]}))];
 const itemName=id=>refs().find(x=>x.id===id)?.name??id;
 function groups(){
@@ -82,6 +82,10 @@ function configureView(){
     <section class="card"><div class="toolbar"><h3>Produção contratualizada</h3>${action('Configurar produção','view','production')}</div></section>`+auditView();
 }
 function auditValue(value,measure){
+  if(value&&Object.hasOwn(value,'value'))return esc(value.value===null?'Sem lançamento':fmt(value.value,measure));
+  if(value&&Object.hasOwn(value,'status'))return esc(value.status);
+  if(typeof value==='string')return esc(value);
+  if(value===null)return '—';
   if(value&&Object.hasOwn(value,'goal')&&Object.hasOwn(value,'enabled')){
     const goal=value.goal==null?'Sem meta definida':fmt(value.goal,measure);
     return '<strong>Meta:</strong> '+esc(goal)+'<br><strong>Aplicável:</strong> '+(value.enabled?'Sim':'Não');
@@ -101,8 +105,8 @@ function auditView(){
 function complianceView(edit){
   return '<section class="card"><h3>Itens de conformidade</h3>'+conformity.map(id=>{
     const item=state.compliance[key(unit,month,id)]??{status:'Pendente',evidence:''};
-    if(!edit)return '<p>'+esc(id)+' · '+chip(item.status)+' <small>'+esc(item.evidence)+'</small></p>';
-    return '<form class="controls subhead" data-form="compliance" data-id="'+esc(id)+'"><div><label>'+esc(id)+'</label><select name="status">'+complianceOptions(id).map(x=>option(x,x,item.status)).join('')+'</select></div><label>Referência da evidência'+input('evidence',item.evidence,'Referência da evidência','maxlength="240"')+'</label><button>Salvar</button></form>';
+    if(!edit)return '<p>'+esc(id)+' · '+chip(item.status)+'</p>';
+    return '<form class="controls subhead" data-form="compliance" data-id="'+esc(id)+'"><div><label>'+esc(id)+'</label><select name="status">'+complianceOptions(id).map(x=>option(x,x,item.status)).join('')+'</select></div>'+((wasSent(state,unit,month)||item.status!=='Pendente')?'<label>Motivo da alteração'+input('reason','','Motivo da alteração','maxlength="240"')+'</label>':'')+'<button>Salvar</button></form>';
   }).join('')+'</section>';
 }
 function launchView(){
@@ -116,20 +120,25 @@ function launchView(){
         option('','Sem lançamento',String(e.value??''))+option('1','Dentro do orçamento',String(e.value))+option('0','Fora do orçamento',String(e.value))+'</select>'
       :numericInput('value-'+id,e.value,'Resultado de '+item.name);
     return row([esc(item.name)+(item.notes?'<small class="row-note muted" style="display:block">'+esc(item.notes)+'</small>':''),esc(fmt(score.goal,item.measure)),id==='producao'?esc(fmt(score.result,'%')):resultInput,
-      input('evidence-'+id,e.evidence,'Referência da evidência de '+item.name,'maxlength="240"'),
       '<label class="inline"><input type="checkbox" name="na-'+id+'"'+(e.value==='NA'?' checked':'')+'>Não aplicável</label>',
-      chip(e.state)+(e.reason?'<div class="row-note muted">'+esc(e.reason)+'</div>':'')]);
+      e.value==='NA'?chip('Não aplicável'):score.result===null?chip('Sem lançamento'):chip('Lançado')]);
   };
   const components=production(state,unit,month).components;
-  return '<form class="card result-form" data-form="launch"><div class="toolbar"><h3>Resultados da competência</h3><button class="primary">Salvar lançamentos</button></div>'+
-    table(['Indicador','Meta do mês','Realizado','Referência da evidência','Aplicabilidade','Conferência'],columns(groups(),fields))+
+  const sent=wasSent(state,unit,month);
+  const pending=totals(state,unit,month,conformity).pending;
+  const status=sent?(competenceState(state,unit,month)==='Fechada'?'Fechada · aceita correções com motivo':'Enviada · aguardando dados para fechar'):'Rascunho · ainda não enviado';
+  return '<form class="card result-form" data-form="launch"><div class="toolbar"><h3>Resultados da competência</h3>'+chip(status)+'</div><p class="muted">'+pending+' indicador(es) com pontuação pendente. Informe zero quando o realizado for zero.</p>'+
+    table(['Indicador','Meta do mês','Realizado','Aplicabilidade','Lançamento'],columns(groups(),fields))+
     (hasProduction?'<h3 class="subhead">Produção contratualizada · componentes</h3>'+
-      (components.length?table(['Componente','Meta do mês','Realizado','Referência da evidência','Aplicabilidade','Cumprimento'],components.map(c=>{
+      (components.length?table(['Componente','Meta do mês','Realizado','Aplicabilidade','Cumprimento'],components.map(c=>{
         const e=entry(state,unit,month,c.id);
-        return row([esc(c.name),esc(fmt(c.goal,c.measure)),numericInput('value-'+c.id,c.value,'Realizado de '+c.name),input('evidence-'+c.id,e.evidence,'Referência de '+c.name,'maxlength="240"'),'<label class="inline"><input type="checkbox" name="na-'+esc(c.id)+'"'+(e.value==='NA'?' checked':'')+'>Não aplicável</label>',fmt(c.ratio,'%')]);
+        return row([esc(c.name),esc(fmt(c.goal,c.measure)),numericInput('value-'+c.id,c.value,'Realizado de '+c.name),'<label class="inline"><input type="checkbox" name="na-'+esc(c.id)+'"'+(e.value==='NA'?' checked':'')+'>Não aplicável</label>',fmt(c.ratio,'%')]);
       }).join('')):'<p class="muted">Configure os componentes de produção desta unidade para liberar o lançamento.</p>')+
       '<p class="muted">Informe zero quando o realizado for zero. Valores em branco permanecem como sem lançamento.</p>':'')+
-    '<div class="scroll-actions"><button class="primary">Salvar lançamentos</button></div></form>'+auditView();
+    '<div class="controls scroll-actions"><label>Motivo da alteração'+input('reason','','Motivo da alteração','maxlength="240" placeholder="Preencha ao corrigir ou complementar após o envio"')+'</label>'+
+    '<button class="primary">'+(sent?'Salvar alterações':'Salvar rascunho')+'</button>'+
+    (sent?'':'<button type="submit" name="intent" value="send">Enviar lançamentos</button>')+
+    '</div></form>'+complianceView(true)+auditView();
 }
 function scoreCard(){
   const t=totals(state,unit,month,conformity);
@@ -138,17 +147,6 @@ function scoreCard(){
   return '<div class="score-strip">'+metric('Nota bruta',fmt(t.base)+' / 100','▤')+metric('Conformidade',t.base===null?'—':String(t.discount?-t.discount:0),'✓')+
     metric(t.ready?'Nota final · '+scoreLevel(t.final):'Nota parcial',fmt(t.final)+' / 100','★','score-primary'+(t.ready?' score-band-'+scoreBand(t.final).id:''),'')+
     axes.map(([label,max],i)=>metric(label,(t.scored?fmt(t.scores[i]):'—')+' / '+max,['◈','✚','▦','◉'][i],'score-axis axis-'+i,i)).join('')+'</div>';
-}
-function reportView(edit){
-  const editable=edit&&competenceState(state,unit,month)!=='Fechada';
-  const rows=columns(groups(),item=>{
-    const score=evaluation(state,unit,month,item.id),e=entry(state,unit,month,item.id);
-    return row([action(item.name,'detail',item.id),esc(fmt(score.goal,item.measure)),esc(fmt(score.result,item.measure)),
-      esc(fmt(score.points)+' / '+item.weight),esc(e.evidence||'Sem evidência'),chip(e.state)+(editable&&allowed(profile,'review')?' '+action('Aprovar','approve',item.id)+' '+action('Devolver','return',item.id):'')+(e.reason?'<div class="muted">'+esc(e.reason)+'</div>':'')]);
-  });
-  return scoreCard()+'<section class="card"><h3>'+(edit?'Conferência dos indicadores':'Composição da nota')+'</h3>'+
-    (rows?table(['Indicador','Meta','Resultado','Pontos / peso','Evidência','Conferência'],rows):'<p>Sem indicadores configurados para a competência.</p>')+
-    '</section>'+complianceView(editable&&allowed(profile,'compliance'))+(allowed(profile,'config')?auditView():'');
 }
 function compareResult(item,competence){
   if(!competence||!activeIndicators(state,unit,competence).some(i=>i.id===item.id))return '<span class="muted">—</span>';
@@ -366,13 +364,12 @@ function pendingView(){
     const items=activeIndicators(state,id,month);
     return {id,name,targets:items.filter(i=>target(state,id,month,i.id)===null).length,
       entries:items.filter(i=>evaluation(state,id,month,i.id).result===null).length,
-      review:items.filter(i=>entry(state,id,month,i.id).state!=='Aprovado').length,
-      conformity:conformity.filter(i=>{const c=state.compliance[key(id,month,i)];return !c?.evidence||!['Cumpriu','Não cumpriu',reopenedForAdjustment,...complianceExceptions].includes(c.status);}).length,
+      conformity:conformity.filter(i=>{const c=state.compliance[key(id,month,i)];return !['Cumpriu','Não cumpriu',reopenedForAdjustment,...complianceExceptions].includes(c?.status);}).length,
       configured:items.length};
   });
   return '<section class="card"><h3>Pendências por unidade</h3>'+
-    table(['Unidade','Sem meta','Sem lançamento','Para conferir','Conformidade','Competência'],data.map(r=>row([
-      action(r.id+' · '+r.name,'pending-unit',r.id),r.configured?r.targets:'—',r.configured?r.entries:'—',r.configured?r.review:'—',r.conformity,chip(competenceState(state,r.id,month))
+    table(['Unidade','Sem meta','Sem lançamento','Conformidade','Competência'],data.map(r=>row([
+      action(r.id+' · '+r.name,'pending-unit',r.id),r.configured?r.targets:'—',r.configured?r.entries:'—',r.conformity,chip(competenceState(state,r.id,month))
     ])).join(''))+'</section>';
 }
 const expandedProduction=new Set();
@@ -706,7 +703,7 @@ function dictionaryCompliance(index){
 }
 function viewAllowed(id){
   return [...presentationViews,'dashboard','dictionary'].includes(id)|| (id==='pending'&&allowed(profile,'launch')) || (id==='production'&&allowed(profile,'config'))||
-    (id==='review'?allowed(profile,'review')||allowed(profile,'compliance'):allowed(profile,id));
+    allowed(profile,id);
 }
 function render(){
   $('login').hidden=Boolean(profile);
@@ -726,7 +723,7 @@ function render(){
   document.body.classList.toggle('is-comparison',view==='meeting');
   document.body.classList.toggle('is-detailed-history',view==='history');
   const modules=[
-    ['Operação',[['launch','▤'],['config','⊞'],['review','✓'],['pending','◷'],['production','▦']]],
+    ['Operação',[['launch','▤'],['config','⊞'],['pending','◷'],['production','▦']]],
     ['Apresentação',[['history','▤'],['matrix','▦'],['dashboard','▥'],['dictionary','▤'],['ranking','≡']]],
     ['Sistema',[['admin','⚙']]]
   ];
@@ -740,16 +737,12 @@ function render(){
     presentationViews.map(id=>'<button type="button" data-action="view" data-id="'+id+'" aria-pressed="'+(id===view)+'">'+esc(nameById.get(id))+'</button>').join('')+
     action(projection?'Sair da projeção':'Projetar','project')+'</div>':'';
   const status=competenceState(state,unit,month);
-  const statusControls=view==='review'?'<div class="controls competence-controls">'+
-    (allowed(profile,'conference')&&status==='Aberta'?action('Enviar para conferência','competence','Em conferência'):'')+
-    (allowed(profile,'close')?(status==='Fechada'?action('Reabrir competência','competence','Aberta'):action('Fechar competência','competence','Fechada')):'')+'</div>':'';
   const showScope=!['ranking','admin'].includes(view);
-  const blocked=status==='Fechada'&&['launch','config','production'].includes(view)||
-    status!=='Aberta'&&profile.role==='qualidade'&&['config','production'].includes(view);
+  const blocked=status==='Fechada'&&['config','production'].includes(view);
   $('content').innerHTML=presentationTabs+'<div class="page-heading"><h1>'+esc(({meeting:'Comparativo mensal',ranking:'Ranking institucional'})[view]??nameById.get(view))+'</h1>'+
-    (showScope?contextControls(scoped):'')+'</div>'+scoreLegend()+statusControls+
+    (showScope?contextControls(scoped):'')+'</div>'+scoreLegend()+
     (blocked?'<section class="card"><h3>Competência '+esc(status.toLowerCase())+'</h3><p>Consulte os resultados da competência na apresentação.</p>'+action('Ver resultados','view','history')+'</section>':
-    {launch:launchView,config:configureView,production:productionSetup,review:()=>reportView(true),meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,dictionary:()=>(dictionaryLoadError?'<p role="status">Não foi possível carregar as fichas compartilhadas. Recarregue a página para tentar novamente.</p>':'')+dictionaryView(),ranking,pending:pendingView,admin:adminView}[view]());
+    {launch:launchView,config:configureView,production:productionSetup,meeting:meetingView,history:historyView,matrix:monthlyMatrix,dashboard,dictionary:()=>(dictionaryLoadError?'<p role="status">Não foi possível carregar as fichas compartilhadas. Recarregue a página para tentar novamente.</p>':'')+dictionaryView(),ranking,pending:pendingView,admin:adminView}[view]());
   syncMatrixScroll();
   if($('unit'))$('unit').onchange=e=>{unit=e.target.value;componentEdit='';configId='giro';render();};
   if($('month'))$('month').onchange=e=>{month=e.target.value;componentEdit='';render();};
@@ -838,9 +831,10 @@ document.addEventListener('submit',async e=>{
     if(kind==='launch')commit(s=>{
       const active=activeIndicators(s,unit,month);
       const items=active.some(x=>x.id==='producao')?[...active,...activeComponents(s,unit,month)]:active;
-      for(const {id} of items)setEntry(s,unit,month,id,{value:data['value-'+id],evidence:data['evidence-'+id],na:data['na-'+id]==='on'});
-    },'Lançamentos salvos neste navegador.');
-    if(kind==='compliance')commit(s=>saveCompliance(s,unit,month,id,data.status,data.evidence.trim()),'Conformidade registrada.');
+      for(const {id} of items)setEntry(s,unit,month,id,{value:data['value-'+id],reason:data.reason??'',na:data['na-'+id]==='on'});
+      if(e.submitter?.value==='send')sendCompetence(s,unit,month);
+    },e.submitter?.value==='send'?'Lançamentos enviados neste navegador.':'Lançamentos salvos neste navegador.');
+    if(kind==='compliance')commit(s=>saveCompliance(s,unit,month,id,data.status,data.reason??''),'Conformidade registrada.');
   }catch(err){if(kind==='dictionary-metadata'&&form.querySelector('[data-dictionary-status]'))form.querySelector('[data-dictionary-status]').textContent=err.message;else if(kind==='login')$('login-status').textContent=err.message;else message(err.message,true);}
 });
 let matrixTooltip;
@@ -904,11 +898,6 @@ document.addEventListener('click',e=>{
     if(op==='cancel-account'){editingAccount='';render();}
     if(op==='edit-component'&&allowed(profile,'config')){componentEdit=id;render();}
     if(op==='cancel-component'){componentEdit='';render();}
-    if(op==='competence'){
-      if(!(allowed(profile,'close')||allowed(profile,'conference')&&id==='Em conferência'&&competenceState(state,unit,month)==='Aberta'))return;
-      const reason=id==='Aberta'?prompt('Justificativa para reabrir a competência'):'';if(reason===null)return;
-      commit(s=>changeCompetence(s,unit,month,id,reason,conformity),'Estado da competência atualizado.');
-    }
     if(op==='view'||op==='config'){const targetView=op==='config'?'config':id;if(viewAllowed(targetView)){view=targetView;if(!presentationViews.includes(view))projection=false;message('');render();if(view==='dictionary')void refreshDictionary();}}
     if(op==='copy-targets'&&allowed(profile,'config'))copyTargets();
     if(op==='matrix-detail'&&view==='matrix')matrixDetail(id);
@@ -916,11 +905,6 @@ document.addEventListener('click',e=>{
     if(op==='dictionary-compliance')dictionaryCompliance(id);
     if(op==='detail')detail(id);
     if(op==='close'){$('detail').close();$('detail').removeAttribute('aria-labelledby');}
-    if(op==='approve'&&allowed(profile,'review'))commit(s=>review(s,unit,month,id,'Aprovado'),'Resultado aprovado.');
-    if(op==='return'&&allowed(profile,'review')){
-      const reason=prompt('Motivo da devolução');
-      if(reason!==null)commit(s=>review(s,unit,month,id,'Devolvido',reason),'Resultado devolvido.');
-    }
   }catch(err){message(err.message,true);}
 });
 render();
