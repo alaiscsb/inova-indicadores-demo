@@ -602,10 +602,18 @@ function dictionaryGoal(item,value){
   const operator={ge:'≥ ',le:'≤ '}[item.direction]??'';
   return operator+fmt(value,item.measure);
 }
-function dictionaryCriteria(item){
-  if(item.id==='operacional')return '20 pts a partir de 0%; 10 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −2%.';
-  if(item.id==='producao')return ''+fmt(item.weight)+' pontos se todos os componentes aplicáveis atingirem suas metas. Se algum ficar abaixo da meta, o indicador recebe 0 ponto. Se faltar informação para avaliar um componente, a pontuação fica pendente.';
-  return 'Atingiu a meta: '+fmt(item.weight)+' pts. Ficou fora da meta: 0 pt.';
+const dictionaryImportedPercentages=new Set(['faturamento','medicamentos-criticos','materiais-criticos']);
+function dictionaryCriteria(item,goal){
+  if(item.id==='operacional')return '20 pts a partir de 0%; 10 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1% (−2% exatos valem 5 pts); 0 pt abaixo de −2%.';
+  if(item.id==='producao'){
+    const scoring='A pontuação é '+fmt(item.weight)+' pts se o percentual calculado for igual à meta da competência. Com meta de 100%, todos os componentes aplicáveis precisam atingir suas próprias metas. Fora da meta, 0 pt.';
+    return scoring+' Sem componentes configurados, sem meta válida ou com resultado de componente faltando, a pontuação fica pendente.';
+  }
+  const points=fmt(item.weight)+' pts';
+  if(item.id==='orcamento')return points+' quando a situação do orçamento coincide com a meta configurada. Fora da meta, 0 pt.';
+  const comparison={ge:'igual ou superior à',le:'igual ou inferior à',eq:'igual à'}[item.direction];
+  const goalText=goal==null?'': ' ('+fmt(goal,item.measure)+')';
+  return points+' quando o resultado lançado é '+comparison+' meta da competência'+goalText+'. Fora da meta, 0 pt.';
 }
 function dictionaryMetadata(id){
   return (sharedDictionaryEnabled?sharedDictionary[id]:state.dictionaryMetadata?.[id])??{};
@@ -617,7 +625,7 @@ function dictionaryFields(id,defaultCriteria){
   const saved=dictionaryMetadata(id);
   const formula=saved.formula??dictionaryFormulas[id]??'';
   const legacyOperationalCriteria="20 pts a partir de 0%; 15 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −3%. De −3% a menos de −2%, a regra aguarda definição.";
-  const savedCriteria=id==='operacional'&&saved.criteria?.trim()===legacyOperationalCriteria?'':saved.criteria;
+  const savedCriteria=id==='operacional'&&saved.criteria?.replace(/\s+/g,' ').trim()===legacyOperationalCriteria?'':saved.criteria;
   const criteria=savedCriteria||defaultCriteria;
   const field=(name,label,value,limit)=>'<label>'+label+'<textarea name="'+name+'" rows="2" maxlength="'+limit+'">'+esc(value)+'</textarea></label>';
   const admin=allowed(profile,'admin');
@@ -630,7 +638,10 @@ function dictionaryFields(id,defaultCriteria){
     (sharedDictionaryEnabled?'<label>E-mail do Admin<input name="email" type="email" autocomplete="username" required></label>'+
      '<label>Senha do Admin<input name="password" type="password" autocomplete="current-password" required></label>':'')+
     '<button class="primary">Salvar ficha</button><p role="status" data-dictionary-status></p></form></details>':'';
-  return (formula?'<h3>Fórmula</h3><p>'+esc(formula)+'</p>':'')+
+  const formulaNote=dictionaryImportedPercentages.has(id)
+    ?'<p class="muted">O painel recebe o percentual apurado e usa esse valor para avaliar a meta.</p>'
+    :id==='producao'?'<p class="muted">Cada componente atinge a meta quando o realizado é igual ou superior à sua meta individual.</p>':'';
+  return (formula?'<h3>Fórmula</h3><p>'+esc(formula)+'</p>'+formulaNote:'')+
     '<h3>Critério de pontuação</h3><p>'+esc(criteria)+'</p>'+editor;
 }
 function dictionaryView(){
@@ -677,7 +688,7 @@ function dictionaryDetail(id){
     (components.length?table(['Componente','Medida','Meta'],components.map(c=>row([
       esc(c.name),esc(c.measure),esc(fmt(target(state,unit,month,c.id),c.measure))
     ])).join('')):'<p>Sem componentes configurados na competência.</p>'):'';
-  matrixDialog(item.name,context+'<p><strong>Peso na unidade</strong> '+fmt(item.weight)+' pts</p>'+dictionaryFields(id,dictionaryCriteria(item))+note+productionDetails+'<h3>Metas por competência</h3>'+table(['Competência','Meta configurada'],monthly));
+  matrixDialog(item.name,context+'<p><strong>Peso na unidade</strong> '+fmt(item.weight)+' pts</p>'+dictionaryFields(id,dictionaryCriteria(item,target(state,unit,month,id)))+note+productionDetails+'<h3>Metas por competência</h3>'+table(['Competência','Meta configurada'],monthly));
 }
 function dictionaryCompliance(index){
   const id=conformity[index];
