@@ -579,6 +579,11 @@ const dictionarySources={
   mortalidade:'DRG',drg:'DRG',giro:'SISCORE','medicamentos-criticos':'SISCORE',
   'materiais-criticos':'SISCORE','metas-contratualizadas':'Effettivo','metas-qualidade':'Effettivo'
 };
+const dictionaryFormulas={
+  faturamento:'Produção realizada ÷ produção faturada × 100.',
+  producao:'Componentes que atingiram a meta ÷ total de componentes aplicáveis × 100.',
+  'materiais-criticos':'Itens padronizados com cobertura crítica ÷ total de itens padronizados ativos × 100.'
+};
 function dictionaryGoal(item,value){
   if(value==null)return '—';
   if(item.id==='operacional'&&value===0)return 'Equilíbrio ou superávit (≥ 0%)';
@@ -587,7 +592,7 @@ function dictionaryGoal(item,value){
 }
 function dictionaryCriteria(item){
   if(item.id==='operacional')return '20 pts a partir de 0%; 15 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −3%. De −3% a menos de −2%, a regra aguarda definição.';
-  if(item.id==='producao')return 'Pontuação integral somente quando todos os componentes aplicáveis atingem a meta. Se um não atingir, a nota do indicador é zero.';
+  if(item.id==='producao')return ''+fmt(item.weight)+' pontos se todos os componentes aplicáveis atingirem suas metas. Se algum ficar abaixo da meta, o indicador recebe 0 ponto. Se faltar informação para avaliar um componente, a pontuação fica pendente.';
   return 'Atingiu a meta: '+fmt(item.weight)+' pts. Ficou fora da meta: 0 pt.';
 }
 function dictionaryView(){
@@ -598,32 +603,32 @@ function dictionaryView(){
   const productionRows=components.length?components.map(c=>{
     const goal=target(state,unit,month,c.id);
     return '<tr class="dictionary-component"><th scope="row"><span aria-hidden="true">↳</span> '+esc(c.name)+'</th>'+
-      [goal==null?'Sem meta definida':esc(fmt(goal,c.measure)),'—','—','—',esc(c.measure)].map(td).join('')+'</tr>';
-  }).join(''):'<tr class="dictionary-component"><td colspan="6">Sem componentes configurados para a competência.</td></tr>';
-  const section=(label,axis,rows)=>'<tbody><tr class="axis" style="--axis:'+axisColors[axis]+'"><th scope="rowgroup" colspan="6">'+esc(label)+'</th></tr>'+rows+'</tbody>';
+      [goal==null?'Sem meta definida':esc(fmt(goal,c.measure)),'—','—'].map(td).join('')+'</tr>';
+  }).join(''):'<tr class="dictionary-component"><td colspan="4">Sem componentes configurados para a competência.</td></tr>';
+  const section=(label,axis,rows)=>'<tbody><tr class="axis" style="--axis:'+axisColors[axis]+'"><th scope="rowgroup" colspan="4">'+esc(label)+'</th></tr>'+rows+'</tbody>';
   const groups=axes.map(([label,weight],axis)=>section(label+' · '+weight+' pts',axis,catalog.filter(i=>i.axis===axis).map(i=>{
     const item=unitItems.get(i.id);
     const enabled=active.has(i.id);
     return row([
       '<button class="link" type="button" data-action="dictionary-detail" data-id="'+esc(i.id)+'">'+esc(i.name)+'</button>',
       esc(!item?'Não se aplica':enabled?dictionaryGoal(item,target(state,unit,month,i.id)):'Fora da configuração'),
-      item?fmt(item.weight)+' pts':'—',esc(item?dictionaryCriteria(item):'Não se aplica à unidade'),
-      esc(dictionarySources[i.id]??'Não informada'),esc(i.measure)
+      item?fmt(item.weight)+' pts':'—',esc(dictionarySources[i.id]??'Não informada')
     ])+(i.id==='producao'?productionRows:'');
   }).join(''))).join('');
   const checks=conformity.map((id,index)=>row([
     '<button class="link" type="button" data-action="dictionary-compliance" data-id="'+index+'">'+esc(id)+'</button>',
-    'Cumprir o prazo','−5 pts se descumprido','Ver exceções na ficha','Não informada','Conformidade'
+    'Cumprir o prazo','−5 pts se descumprido','Não informada'
   ])).join('');
   return '<section class="card indicator-dictionary"><p class="muted">Clique no indicador para consultar a ficha e as metas por mês.</p>'+
-    table(['Indicador','Meta no mês','Peso na unidade','Critério de pontuação','Fonte','Medida'],
-      groups+'<tbody><tr class="axis" style="--axis:#f1e7f4"><th scope="rowgroup" colspan="6">Conformidade</th></tr>'+checks+'</tbody>',true)+'</section>';
+    table(['Indicador','Meta do mês','Peso','Fonte'],
+      groups+'<tbody><tr class="axis" style="--axis:#f1e7f4"><th scope="rowgroup" colspan="4">Conformidade</th></tr>'+checks+'</tbody>',true)+'</section>';
 }
 function dictionaryDetail(id){
   const reference=getIndicators(state).find(i=>i.id===id);
   if(!reference)return;
   const item=getIndicators(state,unit).find(i=>i.id===id);
-  const note=reference.notes?'<p>'+esc(reference.notes)+'</p>':'';
+  const formula=dictionaryFormulas[id]??'Fórmula não informada.';
+  const note=reference.notes&&!['faturamento','materiais-criticos'].includes(id)?'<p>'+esc(reference.notes)+'</p>':'';
   const context='<p><strong>Eixo</strong> '+esc(axes[reference.axis][0])+' · <strong>Fonte</strong> '+esc(dictionarySources[id]??'Não informada')+'</p>';
   if(!item){matrixDialog(reference.name,context+'<p>Não se aplica à unidade selecionada.</p>'+note);return;}
   const monthly=months.map(m=>{
@@ -635,13 +640,13 @@ function dictionaryDetail(id){
     (components.length?table(['Componente','Medida','Meta'],components.map(c=>row([
       esc(c.name),esc(c.measure),esc(fmt(target(state,unit,month,c.id),c.measure))
     ])).join('')):'<p>Sem componentes configurados na competência.</p>'):'';
-  matrixDialog(item.name,context+'<p><strong>Peso na unidade</strong> '+fmt(item.weight)+' pts</p><p>'+esc(dictionaryCriteria(item))+
+  matrixDialog(item.name,context+'<p><strong>Peso na unidade</strong> '+fmt(item.weight)+' pts</p><h3>Fórmula</h3><p>'+esc(formula)+'</p><h3>Critério de pontuação</h3><p>'+esc(dictionaryCriteria(item))+
     '</p>'+note+productionDetails+'<h3>Metas por competência</h3>'+table(['Competência','Meta configurada'],monthly));
 }
 function dictionaryCompliance(index){
   const id=conformity[index];
   if(!id)return;
-  matrixDialog(id,'<p><strong>Meta</strong> Cumprir o prazo.</p><p><strong>Desconto</strong> 5 pontos por item descumprido.</p>'+
+  matrixDialog(id,'<p><strong>Meta</strong> Cumprir o prazo.</p><p><strong>Critério de pontuação</strong> Desconto de 5 pontos por item descumprido.</p>'+
     '<p>Indisponibilidade de sistema e diretriz corporativa são exceções sem desconto.</p>'+
     (Number(index)<2?'<p>A reabertura para ajuste conta como descumprimento.</p>':''));
 }
