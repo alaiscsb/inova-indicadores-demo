@@ -616,14 +616,16 @@ function dictionarySource(id){
 function dictionaryFields(id,defaultCriteria){
   const saved=dictionaryMetadata(id);
   const formula=saved.formula??dictionaryFormulas[id]??'';
-  const criteria=saved.criteria||defaultCriteria;
+  const legacyOperationalCriteria="20 pts a partir de 0%; 15 pts de −1% a menos de 0%; 5 pts de −2% a menos de −1%; 0 pt abaixo de −3%. De −3% a menos de −2%, a regra aguarda definição.";
+  const savedCriteria=id==='operacional'&&saved.criteria?.trim()===legacyOperationalCriteria?'':saved.criteria;
+  const criteria=savedCriteria||defaultCriteria;
   const field=(name,label,value,limit)=>'<label>'+label+'<textarea name="'+name+'" rows="2" maxlength="'+limit+'">'+esc(value)+'</textarea></label>';
   const admin=allowed(profile,'admin');
   const editor=admin?'<details class="dictionary-editor"><summary>Editar ficha</summary>'+
     '<form data-form="dictionary-metadata" data-id="'+esc(id)+'">'+
     '<p class="muted">O texto da ficha vale para todas as unidades.</p>'+
     field('source','Fonte',saved.source??dictionarySources[id]??'',150)+
-    field('formula','Fórmula',formula,600)+field('criteria','Critério de pontuação',saved.criteria??'',800)+
+    field('formula','Fórmula',formula,600)+field('criteria','Critério de pontuação',savedCriteria??'',800)+
     '<p class="muted">Se o critério ficar vazio, a ficha exibe a regra de pontuação do sistema.</p>'+
     (sharedDictionaryEnabled?'<label>E-mail do Admin<input name="email" type="email" autocomplete="username" required></label>'+
      '<label>Senha do Admin<input name="password" type="password" autocomplete="current-password" required></label>':'')+
